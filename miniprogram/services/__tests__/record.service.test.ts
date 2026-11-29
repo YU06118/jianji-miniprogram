@@ -1,7 +1,3 @@
-/**
- * 记账服务单测（阶段 2）：新增/编辑/软删除/分页/筛选/按日分组。
- * 用内存 StorageAdapter 注入，避免依赖 wx。
- */
 
 import { setStorageAdapter, STORAGE_KEYS } from '../../utils/storage';
 import type { StorageAdapter } from '../../utils/storage';
@@ -15,7 +11,6 @@ import {
   PAGE_SIZE,
 } from '../record.service';
 
-/** 简易内存适配器 */
 function memoryAdapter(): StorageAdapter & { data: Map<string, string> } {
   const data = new Map<string, string>();
   return {
@@ -68,7 +63,6 @@ describe('record.service', () => {
     expect(getRecord(r._id)?.amountInCents).toBe(200);
     expect(deleteRecord(r._id)).toBe(true);
     expect(getRecord(r._id)).toBeNull();
-    // 软删除记录仍在存储中（墓碑保留）
     expect(JSON.parse(adapter.getItem(STORAGE_KEYS.records) ?? '[]')).toHaveLength(1);
   });
 

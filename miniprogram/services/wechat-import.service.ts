@@ -1,14 +1,4 @@
-/**
- * 微信账单导入解析层（纯函数，不 import 任何 wx.*）。
- *
- * 证据档位：列名/说明行/退款文案/取值域来自真实样本（2026-08-27~2026-11-27，
- * 11 列、说明行 17 行、表头第 18 行、汇总在顶部），全部沉淀为下方常量表，
- * 可替换、不散进解析逻辑。fallback 分类 _id 来自用户账号内新建的「其他」支出分类。
- *
- * INV-1 金额一律整数分；INV-2 日期只截取不构造 Date；INV-5 解析层零 wx 依赖。
- */
 
-// ===== 错误码与文案（§2.6：键集合必须完全相等，AC-3 有单测） =====
 
 export const ErrorCode = {
   NO_FILE: 'NO_FILE',
@@ -40,9 +30,7 @@ export const FAILURE_COPY: Readonly<Record<ErrorCode, string>> = {
   ROLLBACK_FAILED: '回滚失败，请检查账本',
 };
 
-// ===== 样本驱动常量表（§0.3：可替换，不写死在逻辑里） =====
 
-/** 表头完整列名（去空白、括号归一后比对）。样本为 11 列。 */
 export const WECHAT_HEADER_TOKENS: readonly string[] = [
   '交易时间',
   '交易类型',
@@ -57,10 +45,8 @@ export const WECHAT_HEADER_TOKENS: readonly string[] = [
   '备注',
 ];
 
-/** 表头命中下限：单列模糊匹配会把说明行当表头，必须 ≥3 完整列名 */
 export const HEADER_HIT_MIN = 3;
 
-/** 缺任一列即无法定位日期/金额/状态/单号，拒绝解析。收/支列缺失时按 §6.2 用例 2 落 neutral */
 export const HEADER_REQUIRED_TOKENS: readonly string[] = [
   '交易时间',
   '金额(元)',
@@ -68,17 +54,14 @@ export const HEADER_REQUIRED_TOKENS: readonly string[] = [
   '交易单号',
 ];
 
-/** 收/支中性取值：闭集正向匹配之外一律中性（§2.5） */
 export const NEUTRAL_DIRECTION_TOKENS: readonly string[] = ['/', '-', '—', '', '不计收支'];
 export const INCOME_TOKEN = '收入';
 export const EXPENSE_TOKEN = '支出';
 
-/** 退款文案（样本实测：无括号与半角括号两套并存，¥ 与金额无空格） */
 export const REFUND_FULL_TOKEN = '已全额退款';
 export const REFUND_PARTIAL_TOKEN = '退款';
 export const REFUND_AMOUNT_RE = /[¥￥]\s*([\d,]+(?:\.\d{1,2})?)/;
 
-/** 样本中出现的非退款状态；不在表且不含「退款」→ 错误行（§2.5 未知状态显式归宿） */
 export const KNOWN_STATUS_TOKENS: readonly string[] = [
   '支付成功',
   '充值完成',
@@ -91,17 +74,14 @@ export const KNOWN_STATUS_TOKENS: readonly string[] = [
   '对方已退还',
 ];
 
-/** 说明行笔数声明（样本位于表格顶部第 7~10 行，不依赖行号） */
 export const DECLARED_TOTAL_RE = /共\s*(\d+)\s*笔记录/;
 export const DECLARED_INCOME_RE = /收入[：:]\s*(\d+)\s*笔\s*([\d,]+(?:\.\d{1,2})?)?\s*元?/;
 export const DECLARED_EXPENSE_RE = /支出[：:]\s*(\d+)\s*笔\s*([\d,]+(?:\.\d{1,2})?)?\s*元?/;
 export const DECLARED_NEUTRAL_RE = /中性交易[：:]\s*(\d+)\s*笔\s*([\d,]+(?:\.\d{1,2})?)?\s*元?/;
 
-/** 月份区间：仅原样截取两个 YYYY-MM-DD 供展示，不构造 Date（§2.4） */
 export const DATE_TOKEN_RE = /\d{4}-\d{2}-\d{2}/g;
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** 去重 key 里的零宽字符与全角空格规范化 */
 function stripZeroWidth(raw: string): string {
   return raw
     .replace(/\u200B/g, '')
@@ -110,20 +90,13 @@ function stripZeroWidth(raw: string): string {
     .replace(/\uFEFF/g, '');
 }
 
-// ===== 分类映射（§3.5：纯数据 + 纯函数，顺序固定） =====
 
 export interface CategoryRule {
   id: string;
-  /** 交易类型完整相等 */
   exact: readonly string[];
-  /** 交易类型/商品/交易对方模糊包含 */
   contains: readonly string[];
 }
 
-/**
- * 现有分类 id：preset-0..7 来自 category.service.ts PRESET_ACCOUNTS 顺序。
- * fallback 为用户账号内新建的「其他」支出分类（2026-11-27 开发者工具取证）。
- */
 export const FALLBACK_CATEGORY_ID = 'acc-mwvg2u9-0-qtmy';
 
 export const CATEGORY_RULES: readonly CategoryRule[] = [
@@ -137,13 +110,11 @@ export const CATEGORY_RULES: readonly CategoryRule[] = [
   { id: 'preset-7', exact: ['理财'], contains: ['理财', '基金', '股票', '零钱通', '理财通'] },
 ];
 
-/** 映射表涉及的既有分类 id（供单测断言「每个 categoryId ∈ 既有清单」） */
 export const MAPPED_CATEGORY_IDS: readonly string[] = [
   ...CATEGORY_RULES.map((r) => r.id),
   FALLBACK_CATEGORY_ID,
 ];
 
-/** 精确 → 模糊 → fallback；未命中不新建分类 */
 export function classify(transactionType: string, product: string, merchant: string): string {
   const type = transactionType.trim();
   for (const rule of CATEGORY_RULES) {

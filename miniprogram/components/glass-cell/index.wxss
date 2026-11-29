@@ -1,4 +1,3 @@
-/* GlassCell：cell 按压反馈，分隔线只用 divider token */
 .glass-cell {
   display: flex;
   align-items: center;

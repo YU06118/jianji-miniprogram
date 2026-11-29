@@ -1,12 +1,7 @@
-/**
- * JSON 导入校验：导入前做结构校验，失败整体回滚（阶段 0 §5.1/§3.6）。
- * 纯函数，可在 Node 单测覆盖。
- */
 
 import type { Account, BillRecord, Budget } from '../types';
 import { isValidDate } from '../utils/date';
 
-/** 导入文件结构 */
 export interface ImportPayload {
   schemaVersion?: number;
   accounts?: Account[];
@@ -26,9 +21,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * 校验导入数据。任何一条错误都会标记 valid=false，调用方据此整体回滚（不写入任何数据）。
- */
 export function validateImport(input: unknown): ImportValidateResult {
   const errors: string[] = [];
   const empty: ImportValidateResult = {

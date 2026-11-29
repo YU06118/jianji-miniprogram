@@ -1,6 +1,3 @@
-/**
- * 云同步合并单测（阶段 4）：后写为准、墓碑不复活、时间相等本地优先、去重。
- */
 
 import { getUpdatedMs, mergeByUpdatedAt, pendingUploads } from '../sync-merge.service';
 import type { Syncable } from '../sync-merge.service';
@@ -83,7 +80,6 @@ describe('pendingUploads', () => {
   it('L2 决策：时间相等也必须上传，否则本地优先语义失效', () => {
     const local: Item[] = [{ _id: 'a', note: '本地新版本', updatedAtMs: 500 }];
     const remote: Item[] = [{ _id: 'a', note: '远端旧版本', updatedAtMs: 500 }];
-    // 若改成 >，云端永远拿不到本地版本，probe 再取时时间仍相等，循环无解
     expect(pendingUploads(local, remote)).toHaveLength(1);
     expect(pendingUploads(local, remote)[0].note).toBe('本地新版本');
   });

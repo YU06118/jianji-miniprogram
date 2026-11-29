@@ -1,7 +1,3 @@
-/**
- * 预算设置（阶段 3）：月度总预算与分类预算编辑，复用金额键盘。
- * 金额整数分；写入即持久化（upsert 按月覆盖）。
- */
 
 import type { Account, CompatInfo, RecordType } from '../../types';
 import { ensurePresetAccounts } from '../../services/category.service';
@@ -23,9 +19,7 @@ interface BudgetItemView {
 Page({
   data: {
     compat: null as CompatInfo | null,
-    /** 顶部安全偏移（px），注入为 --nav-safe-top（阶段 6） */
     navSafeTop: 0,
-    /** 入场序列：0=idle 隐藏，1/2=a/b 双类交替重播（阶段二） */
     pageEnterSeq: 0,
     month: '',
     items: [] as BudgetItemView[],
@@ -57,7 +51,7 @@ Page({
     ];
     this.setData({ month, items });
     this.selectItem(0);
-    playPageEnter(this); // 入场动画在 onLoad 末尾即触发，不等 onReady（第四轮 2.3）
+    playPageEnter(this); 
   },
 
   budgetText(month: string, accountId: string | null): string {
@@ -109,7 +103,7 @@ Page({
     const item = this.data.items[this.data.selectedIndex];
     if (!item) return;
     try {
-      removeBudget(this.data.month, item.accountId); // 真删除，不写 0（L1 修复）
+      removeBudget(this.data.month, item.accountId); 
       const items = [...this.data.items];
       items[this.data.selectedIndex] = { ...item, amountText: '未设置' };
       this.setData({ items, keypad: EMPTY_KEYPAD, amountText: '0' });

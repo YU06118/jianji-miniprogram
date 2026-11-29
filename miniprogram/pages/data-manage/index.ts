@@ -1,8 +1,3 @@
-/**
- * 数据管理：JSON 备份（覆盖）+ 微信账单（合并追加）两条路径。
- * 解析层零 wx 依赖（wechat-import.service.ts）；本页只负责文件读取、剪贴板、存储与 UI。
- * 两种语义在弹窗 mode 上可区分：cover=覆盖、merge=合并。
- */
 
 import type { BillRecord, CompatInfo } from '../../types';
 import {
@@ -31,10 +26,8 @@ import { getThemeBootstrap } from '../../utils/nav';
 import { playPageEnter } from '../../utils/page-transition';
 import { showErrorToast, showSuccessToast, reportError } from '../../utils/logger';
 
-/** 导入互斥：置位期间拒绝第二次导入（W-3.4） */
 let isImporting = false;
 
-/** 微信账单写入记录：额外字段持久化 txnId 与原额，供下次重导对齐 */
 type ImportedRecord = BillRecord & {
   wechatTxnId?: string;
   originalCents?: number;
@@ -45,7 +38,6 @@ interface ImportBases {
   buckets: Map<string, number>;
 }
 
-/** 从现有账本构造去重基线（§3.6）：txnId 与原额分两路 */
 function buildDedupeBases(records: readonly BillRecord[]): ImportBases {
   const txnIds = new Set<string>();
   const buckets = new Map<string, number>();
@@ -64,7 +56,6 @@ function buildDedupeBases(records: readonly BillRecord[]): ImportBases {
   return { txnIds, buckets };
 }
 
-/** 整数分转展示串（不参与比较/求和，纯字符串拼接，避免浮点） */
 function formatCents(cents: number): string {
   const sign = cents < 0 ? '-' : '';
   const abs = Math.abs(cents);

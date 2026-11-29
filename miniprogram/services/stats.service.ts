@@ -1,24 +1,17 @@
-/**
- * 统计聚合：纯逻辑层，输入记录数组输出汇总，不含任何 wx API。
- * 单测在 Node 环境覆盖（阶段 0 §3.6 / §8.4）。
- */
 
 import type { Account, BillRecord, CategoryRatio, MonthSummary } from '../types';
 import { monthOfDate } from '../utils/date';
 import { ratioOf, sumCents } from '../utils/money';
 import { TOKEN_ACCENT } from '../utils/tokens';
 
-/** 过滤掉软删除记录 */
 export function activeRecords(records: BillRecord[]): BillRecord[] {
   return records.filter((r) => !r.isDeleted);
 }
 
-/** 按月份筛选记录 */
 export function recordsOfMonth(records: BillRecord[], month: string): BillRecord[] {
   return activeRecords(records).filter((r) => monthOfDate(r.date) === month);
 }
 
-/** 单月收支总览 */
 export function summarizeMonth(records: BillRecord[], month: string): MonthSummary {
   const list = recordsOfMonth(records, month);
   const incomeInCents = sumCents(list.filter((r) => r.type === 'income').map((r) => r.amountInCents));
@@ -31,7 +24,6 @@ export function summarizeMonth(records: BillRecord[], month: string): MonthSumma
   };
 }
 
-/** 分类占比（按支出聚合，降序） */
 export function categoryRatios(
   records: BillRecord[],
   accounts: Account[],
@@ -60,7 +52,6 @@ export function categoryRatios(
     .sort((a, b) => b.amountInCents - a.amountInCents);
 }
 
-/** 近 N 个月趋势（含空月补 0） */
 export function monthlyTrend(
   records: BillRecord[],
   endMonth: string,

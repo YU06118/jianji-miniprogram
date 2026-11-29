@@ -1,4 +1,3 @@
-/* 环形图：canvas 2d 节点，尺寸由父容器约束 */
 .donut-wrap {
   display: flex;
   justify-content: center;

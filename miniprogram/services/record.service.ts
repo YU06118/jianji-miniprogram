@@ -1,14 +1,9 @@
-/**
- * 记账服务层（阶段 2）：新增/编辑/删除、按日分组、按月分页、筛选。
- * 软删除 + 写入即持久化（本地 Storage 为唯一真源）。
- */
 
 import type { BillRecord, RecordType } from '../types';
 import { isValidDate, monthOfDate, nowISOWithMs } from '../utils/date';
 import { createId } from '../utils/id';
 import { loadRecords, readAllRecords, saveRecords } from '../utils/storage';
 
-/** 分页大小（阶段 0 §5.1：每页 20 条） */
 export const PAGE_SIZE = 20;
 
 export interface CreateRecordInput {
@@ -20,7 +15,6 @@ export interface CreateRecordInput {
   images: string[];
 }
 
-/** 新增记录（返回新记录，写入即持久化） */
 export function createRecord(input: CreateRecordInput): BillRecord {
   if (!Number.isSafeInteger(input.amountInCents) || input.amountInCents < 0) {
     throw new Error('金额必须为非负整数分');
@@ -43,16 +37,15 @@ export function createRecord(input: CreateRecordInput): BillRecord {
     createdAtMs: now.ms,
     updatedAtMs: now.ms,
   };
-  const all = readAllRecords(); // 基于全量写入，保留既有墓碑
+  const all = readAllRecords(); 
   saveRecords([record, ...all]);
   return record;
 }
 
-/** 编辑记录（软更新，刷新 updatedAt 双字段） */
 export function updateRecord(id: string, patch: Partial<CreateRecordInput>): BillRecord | null {
-  const all = readAllRecords(); // 基于全量写入，保留既有墓碑
+  const all = readAllRecords(); 
   const idx = all.findIndex((r) => r._id === id);
-  if (idx < 0 || all[idx].isDeleted) return null; // 墓碑不可编辑
+  if (idx < 0 || all[idx].isDeleted) return null; 
   if (patch.date !== undefined && !isValidDate(patch.date)) {
     throw new Error('日期非法');
   }
@@ -71,23 +64,20 @@ export function updateRecord(id: string, patch: Partial<CreateRecordInput>): Bil
   return updated;
 }
 
-/** 软删除记录（isDeleted + updatedAt，统计与预算实时重算由服务层查询保证） */
 export function deleteRecord(id: string): boolean {
-  const all = readAllRecords(); // 基于全量写入，保留此前所有墓碑
+  const all = readAllRecords(); 
   const idx = all.findIndex((r) => r._id === id);
-  if (idx < 0 || all[idx].isDeleted) return false; // 幂等：已删记录不重复制造墓碑
+  if (idx < 0 || all[idx].isDeleted) return false; 
   const now = nowISOWithMs();
   all[idx] = { ...all[idx], isDeleted: true, updatedAt: now.iso, updatedAtMs: now.ms };
   saveRecords(all);
   return true;
 }
 
-/** 查询单条（不含软删除） */
 export function getRecord(id: string): BillRecord | null {
   return loadRecords().find((r) => r._id === id) ?? null;
 }
 
-/** 按日分组数据结构 */
 export interface DayGroup {
   date: string;
   records: BillRecord[];
@@ -103,7 +93,6 @@ export interface QueryOptions {
   pageSize?: number;
 }
 
-/** 查询并筛选（按月/关键字/分类/类型），按日期降序、同日按创建时间降序 */
 export function queryRecords(options: QueryOptions = {}): BillRecord[] {
   let list = loadRecords();
   if (options.month) list = list.filter((r) => monthOfDate(r.date) === options.month);
@@ -122,7 +111,6 @@ export function queryRecords(options: QueryOptions = {}): BillRecord[] {
   return list.slice(page * size, (page + 1) * size);
 }
 
-/** 按日分组（供首页列表吸顶分组渲染） */
 export function groupByDay(records: BillRecord[]): DayGroup[] {
   const map = new Map<string, BillRecord[]>();
   records.forEach((r) => {

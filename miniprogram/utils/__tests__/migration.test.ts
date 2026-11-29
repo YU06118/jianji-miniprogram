@@ -1,6 +1,3 @@
-/**
- * 迁移函数单测（阶段 0 §3.3 / §8.4）：幂等、不丢字段、老版本补字段。
- */
 
 import { CURRENT_SCHEMA_VERSION, migratePayload } from '../migration';
 

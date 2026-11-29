@@ -1,12 +1,3 @@
-/*
- * DateWheel（交互修复第二轮 A / 第三轮改造）：
- * - 显隐由页面侧 wx:if 控制（本组件不再有 show 属性）：关闭时节点不存在，
- *   杜绝 opacity:0 全屏隐藏层拦截点击（第三轮定位的可能性三）；
- * - 组件内用 visible 两段式：节点创建后下一拍再加 --show，让进场过渡生效；
- * - 定位用显式 top/left/right/bottom（不用 inset 简写，规避旧内核）；
- * - 行高 36px = calc(var(--sp-7) + var(--sp-1))，与 index.ts 的 ITEM_H 严格对齐；
- * - 只动 transform/opacity；时长走 token。
- */
 .date-wheel {
   position: fixed;
   top: 0;
@@ -80,7 +71,6 @@
   padding: var(--sp-3) var(--page-gutter) var(--sp-5);
 }
 
-/* 列高 = 5 项 × 36px = calc((var(--sp-7) + var(--sp-1)) * 5) */
 .date-wheel__col {
   flex: 1;
   height: calc((var(--sp-7) + var(--sp-1)) * 5);

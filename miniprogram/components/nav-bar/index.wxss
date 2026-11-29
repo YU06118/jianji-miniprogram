@@ -1,8 +1,3 @@
-/*
- * nav-bar（交互修复第一批）：二级页返回导航。
- * 顶部吃 --nav-safe-top 与胶囊对齐；返回热区 44×44
- * （44px = calc(var(--sp-7) + var(--sp-3))，不新造数值）。
- */
 .nav-bar {
   position: relative;
   z-index: var(--z-content);
@@ -37,11 +32,9 @@
 .nav-bar__arrow {
   font-size: var(--fs-amount-md);
   line-height: 1;
-  /* 视觉重心修正：字符基线偏上，下移少许与标题行对齐 */
   transform: translateY(-2px);
 }
 
-/* 右侧操作位：最小 44×44 热区，与左侧返回对称；不传 slot 时留白不影响标题居中 */
 .nav-bar__action {
   min-width: calc(var(--sp-7) + var(--sp-3));
   height: calc(var(--sp-7) + var(--sp-3));

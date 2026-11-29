@@ -1,16 +1,9 @@
-/**
- * 存储结构幂等迁移（阶段 0 §6.2）。
- * 纯函数：输入老数据对象，输出升级后的对象；可重复执行不产生副作用、不丢字段。
- * 单测在 Node 环境直接覆盖，不依赖 wx。
- */
 
 import type { Account, BillRecord, Budget, SchemaMeta } from '../types';
 import { TOKEN_ACCENT } from './tokens';
 
-/** 当前 schema 版本 */
 export const CURRENT_SCHEMA_VERSION = 1;
 
-/** 可迁移的存储数据集合 */
 export interface MigrationPayload {
   schemaVersion?: number;
   accounts?: Partial<Account>[];
@@ -19,7 +12,6 @@ export interface MigrationPayload {
   [key: string]: unknown;
 }
 
-/** 补字段用的默认账号 */
 function normalizeAccount(input: Partial<Account>): Account {
   const now = new Date().toISOString();
   return {
@@ -37,7 +29,6 @@ function normalizeAccount(input: Partial<Account>): Account {
   };
 }
 
-/** 补字段：records 增加同步游标双字段、images、isDeleted */
 function normalizeRecord(input: Partial<BillRecord>): BillRecord {
   const now = Date.now();
   const updatedMs =
@@ -82,15 +73,9 @@ function normalizeBudget(input: Partial<Budget>): Budget {
   };
 }
 
-/**
- * 执行一次迁移（幂等）。
- * - 已达标（schemaVersion 相同）时仅做字段规整，不改变值；
- * - 缺失 schemaVersion 的老数据视为 v0，补齐 v1 字段。
- */
 export function migratePayload(raw: MigrationPayload, target: number = CURRENT_SCHEMA_VERSION): MigrationPayload {
   const current = typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 0;
   if (current > target) {
-    // 来自更高版本的未知结构，原样保留，避免丢字段
     return { ...raw };
   }
   const migrated: MigrationPayload = { ...raw };
@@ -103,7 +88,6 @@ export function migratePayload(raw: MigrationPayload, target: number = CURRENT_S
   return migrated;
 }
 
-/** 读取当前 schema 元信息（供 storage 层调用） */
 export function makeSchemaMeta(version: number = CURRENT_SCHEMA_VERSION): SchemaMeta {
   return { schemaVersion: version, migratedAt: new Date().toISOString() };
 }

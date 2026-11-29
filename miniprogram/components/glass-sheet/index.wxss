@@ -1,4 +1,3 @@
-/* GlassSheet：遮罩淡入与面板上滑同步，进入 520ms / 退出 320ms */
 .sheet-root {
   position: fixed;
   inset: 0;

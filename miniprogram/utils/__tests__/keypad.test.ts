@@ -1,6 +1,3 @@
-/**
- * 金额键盘状态机单测（阶段 2 §3.3）：非法输入拦截、两位小数、9 位整数上限。
- */
 
 import { EMPTY_KEYPAD, keypadFromString, pressKey } from '../keypad';
 import { formatYuan, parseAmountToCents } from '../money';

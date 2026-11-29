@@ -1,6 +1,3 @@
-/**
- * 统计聚合单测（阶段 0 §3.6）：按月归集、软删除过滤、分类占比、空月补零。
- */
 
 import type { Account, BillRecord } from '../../types';
 import {

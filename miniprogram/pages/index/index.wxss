@@ -1,4 +1,3 @@
-/* 首页：概览 + 按日列表 + 悬浮按钮 */
 .home-toolbar {
   display: flex;
   align-items: center;
@@ -108,7 +107,6 @@
 
 .home-group__header {
   position: sticky;
-  /* 阶段 6：吸顶位置避让状态栏，与 page-content 顶部 padding 对齐 */
   top: var(--nav-safe-top, 0);
   z-index: var(--z-content);
   display: flex;
@@ -137,7 +135,6 @@
   margin-bottom: var(--sp-2);
   border-radius: var(--radius-card);
   background: var(--color-glass-fill);
-  /* 新增记录自上方 8px 淡入下滑 */
   animation: record-enter var(--dur-medium) var(--ease-standard);
   overflow: hidden;
   transition:
@@ -159,7 +156,6 @@
   }
 }
 
-/* 删除：折叠高度再移除 */
 .home-record--collapsing {
   max-height: 0;
   opacity: 0;

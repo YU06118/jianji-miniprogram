@@ -1,6 +1,3 @@
-/**
- * 预算服务单测（阶段 3）：upsert 幂等、按月隔离、进度计算、预警/超支判定。
- */
 
 import { setStorageAdapter, STORAGE_KEYS } from '../../utils/storage';
 import type { StorageAdapter } from '../../utils/storage';

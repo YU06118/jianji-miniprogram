@@ -1,6 +1,3 @@
-/**
- * 导入校验单测（阶段 0 §3.6 / §4.4）：结构校验失败即整体回滚（valid=false）。
- */
 
 import { buildExportPayload, validateImport } from '../import.service';
 import type { Account, BillRecord, Budget } from '../../types';

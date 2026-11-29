@@ -1,6 +1,3 @@
-/**
- * 兼容判断单测（阶段 0 R1/R2）：版本号比较、隐私接口门槛、玻璃材质降级判定。
- */
 
 import { compareVersion, supportsBackdropFilter, supportsPrivacyApi } from '../compat';
 

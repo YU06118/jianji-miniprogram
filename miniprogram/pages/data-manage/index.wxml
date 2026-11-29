@@ -2,7 +2,6 @@
   <view class="bg-glow" />
   <nav-bar title="数据管理" />
   <view class="page-content page-content--under-nav page-stack">
-    <!-- B-3 数字前置：首行即「N 条账单」，位于所有卡片之前 -->
     <view class="dm-stats">
       <text class="dm-stat__num num">{{recordCount}}</text>
       <text class="dm-stat__unit">条账单</text>
@@ -52,7 +51,6 @@
     </view>
   </view>
 
-  <!-- 覆盖确认（mode=cover）：风险句 + 覆盖类动作 -->
   <glass-sheet show="{{coverShow}}" title="导入备份" mode="cover" bind:close="onCoverCancel">
     <view class="dm-sheet">
       <view class="dm-sheet__risk">将覆盖 {{coverRecordCount}} 条账单、{{coverAccountCount}} 个分类，不可撤销</view>
@@ -63,7 +61,6 @@
     </view>
   </glass-sheet>
 
-  <!-- 微信账单预览（mode=merge）：三层数字 + 展开层，无「覆盖」字样 -->
   <glass-sheet show="{{mergeShow}}" title="{{previewTitle}}" mode="merge" bind:close="onMergeCancel">
     <view class="dm-sheet" wx:if="{{preview}}">
       <view class="dm-counts">

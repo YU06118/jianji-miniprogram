@@ -1,7 +1,3 @@
-/**
- * 统计页（阶段 3）：月份切换、概览数字滚动、环形分类占比、6 月趋势柱图、预算进度。
- * 数据全部复用 stats.service / budget.service 聚合；金额在 TS 预格式化，色值来自 tokens。
- */
 
 import type { CompatInfo } from '../../types';
 import { summarizeMonth, categoryRatios, monthlyTrend } from '../../services/stats.service';
@@ -43,9 +39,7 @@ interface ProgressView {
 Page({
   data: {
     compat: null as CompatInfo | null,
-    /** 顶部安全偏移（px），注入为 --nav-safe-top（阶段 6） */
     navSafeTop: 0,
-    /** tab 切换入场动画触发器 */
     enterSeq: 0,
     currentMonth: '',
     expenseCents: 0,
@@ -78,7 +72,6 @@ Page({
       if (tabBar) tabBar.setData({ selected: 1 });
     }
     playTabEnter(this);
-    // 第七阶段：切 tab 不重复全量聚合；从编辑页返回仍刷新。
     if (this.data.currentMonth && !isRecentTabSwitch()) this.refresh();
   },
 
@@ -88,7 +81,6 @@ Page({
     const accounts = listAccounts();
     const summary = summarizeMonth(all, month);
 
-    // 环形分类占比（支出）
     const ratios = categoryRatios(all, accounts, month, 'expense');
     const segmentViews: SegmentView[] = ratios.map((r) => ({ value: r.amountInCents, color: r.color, label: r.name }));
     const ratioViews: RatioView[] = ratios.map((r) => ({
@@ -98,7 +90,6 @@ Page({
       percent: Math.round(r.ratio * 100),
     }));
 
-    // 6 月趋势（柱高用分，比例计算不受单位影响）
     const trend = monthlyTrend(all, month, 6);
     const barData = trend.map((t) => ({
       label: `${t.month.slice(5)}月`,

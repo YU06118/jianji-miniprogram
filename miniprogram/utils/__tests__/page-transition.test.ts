@@ -1,9 +1,3 @@
-/**
- * 页面转场单测（阶段二建立 / 第四轮 A 方案改写）：
- * 入场双类交替；退出改为直接 navigateBack（不 setData、不起 timer、不比较身份），
- * 含栈底 reLaunch 兜底与连点重入防护；tab 窗口判定。
- * 全局 getCurrentPages / wx / getApp 直接装配最小形状。
- */
 
 import { playPageEnter, exitAndBack, playTabEnter } from '../page-transition';
 
@@ -34,7 +28,6 @@ const original = {
   getApp: g.getApp,
 };
 
-/** 装配栈：栈顶为 stack[stack.length - 1] */
 function setStack(stack: unknown[]): void {
   g.getCurrentPages = () => stack;
 }
@@ -134,7 +127,7 @@ describe('playTabEnter — tab 窗口判定（第三轮回归）', () => {
 
     g.getApp = () => ({ globalData: { lastTabSwitchAt: now - 2000 } });
     playTabEnter(tab);
-    expect(tab.data.enterSeq).toBe(1); // 超窗不动
+    expect(tab.data.enterSeq).toBe(1); 
     jest.restoreAllMocks();
   });
 });

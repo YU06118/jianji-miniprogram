@@ -1,7 +1,3 @@
-/**
- * NumberRoller — 数字滚动组件（阶段 2）
- * 600ms 内用 requestAnimationFrame 更新文本；只改文本内容，不触发布局属性动画。
- */
 
 import { formatYuan } from '../../utils/money';
 import { raf } from '../../utils/raf';
@@ -10,9 +6,7 @@ const DURATION = 600;
 
 Component({
   properties: {
-    /** 目标金额（分） */
     value: { type: Number, value: 0 },
-    /** 前缀符号：+ / − / 空 */
     sign: { type: String, value: '' },
   },
   data: {

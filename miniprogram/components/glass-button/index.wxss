@@ -1,4 +1,3 @@
-/* GlassButton：按压态 scale(0.98) + 轻微透明度，回弹不突变 */
 .glass-btn {
   position: relative;
   display: inline-flex;

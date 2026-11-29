@@ -1,6 +1,3 @@
-/**
- * 分类管理服务单测（阶段 2）：预设初始化、新增、软删除（预设拒绝）、排序。
- */
 
 import { setStorageAdapter, STORAGE_KEYS } from '../../utils/storage';
 import type { StorageAdapter } from '../../utils/storage';
@@ -40,7 +37,6 @@ describe('category.service', () => {
   });
 
   it('Q7 固化名称清单：餐饮/交通/购物/居住/娱乐/医疗（支出）+ 工资/理财（收入）', () => {
-    // Q7 固化的是"清单"而非仅数量——名称或类型被改动时必须失败
     const presets = buildPresetAccounts();
     expect(presets.map((a) => a.name)).toEqual([
       '餐饮', '交通', '购物', '居住', '娱乐', '医疗', '工资', '理财',
@@ -71,7 +67,7 @@ describe('category.service', () => {
     const gym = listAccounts().find((a) => a.name === '健身')!;
     expect(deleteAccount(pets._id)).toBe(true);
     expect(deleteAccount(gym._id)).toBe(true);
-    expect(deleteAccount(pets._id)).toBe(false); // 幂等
+    expect(deleteAccount(pets._id)).toBe(false); 
     const stored = JSON.parse(adapter.getItem(STORAGE_KEYS.accounts) ?? '[]') as Array<{ isDeleted: boolean }>;
     expect(stored.filter((a) => a.isDeleted)).toHaveLength(2);
     expect(listAccounts().some((a) => a.name === '宠物')).toBe(false);

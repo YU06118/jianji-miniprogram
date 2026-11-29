@@ -1,18 +1,8 @@
-/**
- * 日期工具：统一存 ISO 8601 字符串 + 毫秒时间戳双字段；展示按东八区（UTC+8）。
- * 跨月/跨年/闰年/月末边界由单测覆盖。所有计算基于 UTC 快照，不依赖设备时区。
- */
 
-/** 东八区相对 UTC 的偏移毫秒数 */
 export const UTC8_OFFSET_MS = 8 * 60 * 60 * 1000;
 
-/** 一天的毫秒数 */
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * 把任意时间点转换为「东八区 Date 快照」。
- * 做法：把毫秒加上 8 小时后，用 getUTC* 系列读取，得到东八区的年月日。
- */
 export function toUTC8Date(input: number | string | Date): Date {
   let ms: number;
   if (input instanceof Date) {

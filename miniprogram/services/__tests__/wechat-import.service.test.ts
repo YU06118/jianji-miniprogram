@@ -1,7 +1,3 @@
-/**
- * 微信账单导入解析层单测（任务书 §6.2 AC-2，13 条用例）。
- * 每条断言映射到 §1–§4 的编号约束；样本常量来自真实导出（U3/U4 已闭环）。
- */
 
 import {
   ErrorCode,
@@ -25,7 +21,6 @@ import { PRESET_ACCOUNTS } from '../category.service';
 
 const HEADER = WECHAT_HEADER_TOKENS.join(',');
 
-/** 构造 17 行说明 + 表头 + 数据行（真实样本形态：说明在顶部、汇总四项） */
 function withPreamble(...dataLines: string[]): string {
   const preamble = [
     '微信支付账单明细',
@@ -83,7 +78,7 @@ describe('1. 表头定位 + 笔数自校验（IC-4）', () => {
       expenseRow({ direction: '/', amount: '¥1.00', txn: 'TXN003' }),
     );
     const rows = splitCsvLine(text);
-    expect(locateHeader(rows)).toBe(17); // 不依赖行号的判据，但样本行号断言固定为 17
+    expect(locateHeader(rows)).toBe(17); 
 
     const preview = buildPreview({
       text,
@@ -95,7 +90,7 @@ describe('1. 表头定位 + 笔数自校验（IC-4）', () => {
     expect(preview.declared.income).toBe(1);
     expect(preview.declared.expense).toBe(1);
     expect(preview.declared.neutral).toBe(1);
-    expect(preview.added).toBe(2); // 中性 1 笔不写库
+    expect(preview.added).toBe(2); 
     expect(preview.neutral).toBe(1);
     expect(preview.selfChecked).toBe(true);
     expect(preview.monthRange).toBe('2026-10-01 → 2026-10-31');
@@ -121,12 +116,11 @@ describe('2. 收入方向正确（P-3）', () => {
 
   it('删掉「收/支」列后，全部落 neutral 而非 expense', () => {
     const header = WECHAT_HEADER_TOKENS.filter((t) => t !== '收/支').join(',');
-    // 数据行也删掉「收/支」列：10 列对应 10 列表头
     const text = [header, '2026-10-05 12:00:00,商户消费,食堂,/,¥20.00,零钱,支付成功,T1,M001,/'].join('\n');
     const preview = buildPreview({ text, existingTxnIds: new Set(), existingBuckets: new Map() });
     expect(preview.ok).toBe(true);
     expect(preview.neutral).toBe(1);
-    expect(preview.rows).toHaveLength(0); // 中性不写库，且绝不误判为 expense
+    expect(preview.rows).toHaveLength(0); 
   });
 });
 
@@ -234,7 +228,6 @@ describe('7. 无单号旧数据计数对齐（P-7）', () => {
       expenseRow({ txn: '', party: '食堂', amount: '¥15.00' }),
       expenseRow({ txn: '', party: '食堂', amount: '¥15.00' }),
     );
-    // expenseRow 无单号时用空串，classify 分类为 preset-0（食堂命中餐饮）
     const existingBuckets = new Map([['2026-10-05|1500|食堂|preset-0', 1]]);
     const preview = buildPreview({
       text,

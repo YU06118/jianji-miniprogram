@@ -1,9 +1,3 @@
-/**
- * 首页（阶段 2）：记账主页
- * 顶部玻璃概览卡（数字滚动）+ 悬浮记一笔 + 按日分组吸顶列表 + 月份切换 +
- * 下拉刷新 / 上拉分页（每页 20 条）+ 列表增删动画。
- * 视图层金额全部在 TS 预格式化（WXML 不直接调 JS 函数）。
- */
 
 import type { Account, BillRecord, CompatInfo } from '../../types';
 import { summarizeMonth } from '../../services/stats.service';
@@ -16,7 +10,6 @@ import { formatYuan, parseAmountToCents } from '../../utils/money';
 import { showSuccessToast } from '../../utils/logger';
 
 interface ViewRecord {
-  /** 用记录主键作 wx:key，避免列表重排时视图复用错行（第七阶段） */
   _id: string;
   icon: string;
   name: string;
@@ -37,12 +30,9 @@ interface TabBarInstance {
 
 interface IndexData {
   compat: CompatInfo | null;
-  /** 顶部安全偏移（px），注入为 --nav-safe-top（阶段 6） */
   navSafeTop: number;
-  /** tab 切换入场序号：0 初始不播；每次 tab 切换在 1/2 交替（第三轮双类方案） */
   enterSeq: 0 | 1 | 2;
   currentMonth: string;
-  /** 概览金额（分），供 number-roller 滚动 */
   incomeCents: number;
   expenseCents: number;
   balanceCents: number;
@@ -71,7 +61,6 @@ Page({
     collapsingId: '',
   } as IndexData,
 
-  /** 分类名/图标映射（不进 data，仅构建视图时用） */
   accountMap: {} as Record<string, Account>,
 
   onLoad(): void {
@@ -94,12 +83,9 @@ Page({
       if (tabBar) tabBar.setData({ selected: 0 });
     }
     playTabEnter(this);
-    // 第七阶段：切 tab 时数据未变，跳过同月全量刷新；
-    // 从记账页返回不在切换窗口内，仍刷新以显示新增记录。
     if (this.data.currentMonth && !isRecentTabSwitch()) this.refresh();
   },
 
-  /** 把原始记录转成视图结构（金额预格式化） */
   buildViewGroups(records: BillRecord[]): ViewGroup[] {
     return groupByDay(records).map((group) => ({
       date: group.date,
@@ -120,8 +106,6 @@ Page({
 
   refresh(): void {
     const month = this.data.currentMonth;
-    // 全量用于概览聚合；分页只影响列表，不影响统计
-    // 第七阶段：一次全量读取同时供概览与首页列表，避免重复 queryRecords
     const all = queryRecords({ month, page: 0, pageSize: Number.MAX_SAFE_INTEGER });
     const summary = summarizeMonth(all, month);
     const firstPage = all.slice(0, PAGE_SIZE);
@@ -159,8 +143,6 @@ Page({
       this.setData({ hasMore: false, loading: false });
       return;
     }
-    // 第七阶段：只 set 新增分组（路径 setData），不再重取已加载页整组替换。
-    // 跨页同一天时把新增记录并入末组，避免重复日期分组。
     const added = this.buildViewGroups(more);
     const groups = this.data.groups;
     const lastIndex = groups.length - 1;

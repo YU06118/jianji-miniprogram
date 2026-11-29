@@ -1,7 +1,3 @@
-/**
- * 账单详情（阶段 2）：查看单条记录、编辑、软删除。
- * 视图层金额在 TS 预格式化。
- */
 
 import type { Account, CompatInfo } from '../../types';
 import { getRecord, deleteRecord } from '../../services/record.service';
@@ -13,9 +9,7 @@ import { showSuccessToast } from '../../utils/logger';
 
 interface DetailData {
   compat: CompatInfo | null;
-  /** 顶部安全偏移（px），注入为 --nav-safe-top（阶段 6） */
   navSafeTop: number;
-  /** 入场序列：0=idle 隐藏，1/2=a/b 双类交替重播（阶段二） */
   pageEnterSeq: 0 | 1 | 2;
   id: string;
   type: 'income' | 'expense';
@@ -62,7 +56,7 @@ Page({
       note: record.note,
       images: record.images,
     });
-    playPageEnter(this); // 入场动画在 onLoad 末尾即触发，不等 onReady（第四轮 2.3）
+    playPageEnter(this); 
   },
 
   onEdit(): void {

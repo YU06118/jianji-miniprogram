@@ -1,6 +1,3 @@
-/**
- * 分类管理（阶段 2）：预设/自定义分类、新增、编辑、排序、软删除。
- */
 
 import type { Account, CompatInfo, RecordType } from '../../types';
 import {
@@ -18,9 +15,7 @@ import { TOKEN_ACCENT } from '../../utils/tokens';
 
 interface CategoryManageData {
   compat: CompatInfo | null;
-  /** 顶部安全偏移（px），注入为 --nav-safe-top（阶段 6） */
   navSafeTop: number;
-  /** 入场序列：0=idle 隐藏，1/2=a/b 双类交替重播（阶段二） */
   pageEnterSeq: 0 | 1 | 2;
   type: RecordType;
   accounts: Account[];
@@ -49,7 +44,7 @@ Page({
     ensurePresetAccounts();
     this.setData(getThemeBootstrap());
     this.reload();
-    playPageEnter(this); // 入场动画在 onLoad 末尾即触发，不等 onReady（第四轮 2.3）
+    playPageEnter(this); 
   },
 
   reload(): void {
@@ -124,7 +119,6 @@ Page({
     this.reload();
   },
 
-  /** 上移：交换 sortOrder（排序动效由 transform 过渡实现） */
   onMoveUp(event: { currentTarget: { dataset: { index: number } } }): void {
     const index = event.currentTarget.dataset.index;
     if (index <= 0) return;

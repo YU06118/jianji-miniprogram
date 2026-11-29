@@ -1,7 +1,6 @@
 <view class="theme-root {{compat && compat.rootClass ? compat.rootClass : ''}}" style="--nav-safe-top: {{navSafeTop}}px">
   <view class="bg-glow" />
   <view class="page-content {{enterSeq === 1 ? 'anim-tab-enter-a' : (enterSeq === 2 ? 'anim-tab-enter-b' : '')}}">
-    <!-- 月份切换 + 搜索 -->
     <view class="home-toolbar">
       <view class="home-toolbar__month">
         <view class="home-toolbar__arrow" bindtap="onPrevMonth">‹</view>
@@ -11,7 +10,6 @@
       <view class="home-toolbar__search" bindtap="goToSearch">⌕ 搜索</view>
     </view>
 
-    <!-- 概览卡：本月支出 / 收入 / 结余，数字滚动 -->
     <glass-card padded extClass="home-overview">
       <view class="home-overview__col">
         <text class="home-overview__label">支出</text>
@@ -35,7 +33,6 @@
       </view>
     </glass-card>
 
-    <!-- 按日分组账单列表：日分组吸顶 -->
     <view wx:if="{{empty}}" class="home-empty">
       <view class="home-empty__icon">◌</view>
       <view class="home-empty__text">本月还没有记录</view>
@@ -72,6 +69,5 @@
     </view>
   </view>
 
-  <!-- 悬浮记一笔 -->
   <view class="home-fab" bindtap="goToEditor">＋</view>
 </view>

@@ -1,13 +1,3 @@
-/**
- * BUG-ALL-01 页面层回归：跨页同日合并时该日小计必须重算。
- *
- * 背景：第七阶段把 onReachBottom 从「整组 setData」改为「路径 setData」，
- * 跨页同一天时只合并 records、漏改 totalText，导致日小计停留在第一页旧值。
- *
- * 本测试用 global.Page 捕获首页配置，mock queryRecords 造数，
- * 复现「同日 25 条（各 100 分）」的上拉场景，断言小计 = 25.00。
- * 注：因静态走查会扫描 pages 目录下 TS 要求四件套，故测试文件置于 utils/__tests__。
- */
 import type { BillRecord } from '../../types';
 import { queryRecords, PAGE_SIZE } from '../../services/record.service';
 
@@ -41,7 +31,6 @@ beforeAll(() => {
   (globalThis as unknown as { Page: (config: PageConfigLike) => void }).Page = (config) => {
     captured = config;
   };
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   require('../../pages/index/index');
 });
 
@@ -49,7 +38,6 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-/** 简易路径 setData：支持 groups[N] / groups[N].records / groups[N].totalText */
 function applyPatch(data: Record<string, unknown>, patch: Record<string, unknown>): void {
   Object.keys(patch).forEach((key) => {
     const value = patch[key];

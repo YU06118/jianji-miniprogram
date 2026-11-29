@@ -1,9 +1,3 @@
-/**
- * 静态走查脚本（阶段 5）：把前几阶段手工执行的静态检查固化为一键可跑。
- * 覆盖：wxss 硬编码色值、生产 TS 色值硬编码、TS any、JSON 合法性、
- * 组件/页面四件套、云函数语法、cloudfunctionRoot 配置。
- * 不依赖第三方库，Node >=18。
- */
 
 const fs = require('fs');
 const path = require('path');

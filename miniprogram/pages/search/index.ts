@@ -1,7 +1,3 @@
-/**
- * 搜索筛选（阶段 2）：关键字 + 分类 + 类型筛选，复用 queryRecords。
- * 视图层金额在 TS 预格式化。
- */
 
 import type { Account, CompatInfo, RecordType } from '../../types';
 import { queryRecords } from '../../services/record.service';
@@ -23,9 +19,7 @@ interface ResultItem {
 Page({
   data: {
     compat: null as CompatInfo | null,
-    /** 顶部安全偏移（px），注入为 --nav-safe-top（阶段 6） */
     navSafeTop: 0,
-    /** 入场序列：0=idle 隐藏，1/2=a/b 双类交替重播（阶段二） */
     pageEnterSeq: 0,
     keyword: '',
     accounts: [] as Account[],
@@ -38,7 +32,7 @@ Page({
   onLoad(): void {
     ensurePresetAccounts();
     this.setData({ ...getThemeBootstrap(), accounts: listAccounts() });
-    playPageEnter(this); // 入场动画在 onLoad 末尾即触发，不等 onReady（第四轮 2.3）
+    playPageEnter(this); 
   },
 
   onKeywordInput(event: { detail: { value: string } }): void {

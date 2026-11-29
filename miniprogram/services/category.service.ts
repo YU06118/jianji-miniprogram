@@ -1,14 +1,9 @@
-/**
- * 分类管理服务（阶段 2）：预设分类初始化、新增/编辑/排序/软删除。
- * 纯逻辑 + 存储注入，单测在 Node 覆盖；预设分类不可删除（builtIn=true）。
- */
 
 import type { Account, RecordType } from '../types';
 import { createId } from '../utils/id';
 import { loadAccounts, readAllAccounts, saveAccounts } from '../utils/storage';
 import { TOKEN_ACCENT, TOKEN_BRAND, TOKEN_INCOME, TOKEN_PURPLE_2, TOKEN_PURPLE_3 } from '../utils/tokens';
 
-/** 预设分类（阶段 0 Q7 默认值） */
 export const PRESET_ACCOUNTS: ReadonlyArray<{
   name: string;
   type: RecordType;
@@ -25,7 +20,6 @@ export const PRESET_ACCOUNTS: ReadonlyArray<{
   { name: '理财', type: 'income', icon: '📈', color: TOKEN_INCOME },
 ];
 
-/** 生成预设分类的完整 Account 对象（纯函数，供单测覆盖） */
 export function buildPresetAccounts(now: string = new Date().toISOString()): Account[] {
   return PRESET_ACCOUNTS.map((preset, index) => ({
     _id: `preset-${index}`,

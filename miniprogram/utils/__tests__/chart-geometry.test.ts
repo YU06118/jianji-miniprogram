@@ -1,6 +1,3 @@
-/**
- * 图表几何单测（阶段 3）：环形分段角度、柱图坐标、零值边界。
- */
 
 import { DONUT_START, polarToXY, toBars, toDonutSegments } from '../chart-geometry';
 

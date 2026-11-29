@@ -1,16 +1,8 @@
-/**
- * 金额键盘输入状态机（阶段 2）：纯函数，可被单测覆盖。
- * 规则与 money.ts 一致：整数≤9位、小数≤2位、禁止负号/多小数点。
- */
 
 export interface KeypadState {
-  /** 显示串，如 "12.3" */
   display: string;
-  /** 是否有小数点 */
   hasDot: boolean;
-  /** 小数位数 */
   decimalDigits: number;
-  /** 整数位数 */
   integerDigits: number;
 }
 
@@ -21,7 +13,6 @@ export const EMPTY_KEYPAD: KeypadState = {
   integerDigits: 1,
 };
 
-/** 按键：数字 0-9 / '.' / 'backspace' */
 export function pressKey(state: KeypadState, key: string): KeypadState {
   if (key === 'backspace') {
     if (state.display === '0') return { ...EMPTY_KEYPAD };

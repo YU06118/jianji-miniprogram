@@ -1,11 +1,6 @@
-/**
- * 顶部安全区计算单测（阶段 6）：胶囊矩形优先、异常兜底、statusBar 兜底三分支。
- * nav.ts 依赖 wx 全局，这里直接装配最小 wx 形状。
- */
 
 import { computeNavSafeTop, isRecentTabSwitch } from '../nav';
 
-/** 设置 wx 全局（每次用例重装，避免分支间污染） */
 function setupWx(impl: {
   rect?: { top: number; bottom: number; width: number; height: number } | null;
   rectFn?: boolean;
@@ -34,7 +29,6 @@ function setupWx(impl: {
   g.wx = wxMock;
 }
 
-/** 第七阶段：装配最小 getApp 形状 */
 function setupApp(lastTabSwitchAt?: number): void {
   const g = globalThis as unknown as { getApp?: unknown };
   g.getApp = () => ({

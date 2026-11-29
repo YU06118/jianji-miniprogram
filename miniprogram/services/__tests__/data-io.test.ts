@@ -1,6 +1,3 @@
-/**
- * 导出/导入服务单测（阶段 4）：导出含墓碑、校验失败整体回滚、往返一致。
- */
 
 import { setStorageAdapter, STORAGE_KEYS } from '../../utils/storage';
 import type { StorageAdapter } from '../../utils/storage';
