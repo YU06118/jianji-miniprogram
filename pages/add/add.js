@@ -116,7 +116,7 @@ Page({
     if (!rec) {
       wx.showToast({ title: '这条记录找不到了', icon: 'none' })
       this.setData({ editingId: '', editingYm: '' })
-      wx.setNavigationBarTitle({ title: '记一笔' })
+      wx.setNavigationBarTitle({ title: '记账' })
       return false
     }
     // 进入编辑是全新的一次提交，清掉可能残留的提交锁
@@ -330,7 +330,7 @@ Page({
       this.refreshCats()
       this.loadTodaySummary()
     })
-    wx.setNavigationBarTitle({ title: '记一笔' })
+    wx.setNavigationBarTitle({ title: '记账' })
   },
 
   /* 外观模式：刷新根节点 class；不含原生层同步（由 app.syncAppearance 单向驱动） */

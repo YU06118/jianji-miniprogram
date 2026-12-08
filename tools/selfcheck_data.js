@@ -524,6 +524,8 @@ const sitemapCfg = JSON.parse(fs.readFileSync(path.join(DIR, 'sitemap.json'), 'u
 ok('sitemap 不允许索引任何页面', sitemapCfg.rules.every(r => r.action !== 'allow'),
   JSON.stringify(sitemapCfg.rules))
 ok('备份格式标记保持 mama-ledger（旧备份仍可恢复）', JSON.parse(store.exportJSON()).app === 'mama-ledger')
+const addJsSrc = fs.readFileSync(path.join(DIR, 'pages/add/add.js'), 'utf8')
+ok('记账页运行时代码不再把标题设回「记一笔」', addJsSrc.indexOf("title: '记一笔'") === -1)
 
 console.log('\n' + '='.repeat(46))
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项')
