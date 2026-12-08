@@ -18,7 +18,7 @@
 | **微信小程序（主端，本仓库）** | [`jianji-miniprogram`](https://github.com/YU06118/jianji-miniprogram) | 移动场景快速记账 |
 | Windows 桌面端 | [`jianji-windows`](https://github.com/YU06118/jianji-windows) | Tauri v2 + SQLite，含热更新 |
 | macOS 桌面端 | [`jianji-macos`](https://github.com/YU06118/jianji-macos) | Intel + Apple Silicon，v0.1.8 |
-| Android | [`jianji-android`](https://github.com/YU06118/jianji-android) | Tauri v2 移动端，v1.0.3 debug APK，支持 Web 层热更新 |
+| Android | [`jianji-android`](https://github.com/YU06118/jianji-android) | Tauri v2 移动端，v0.1.1 debug APK |
 
 各端数据口径一致：全部存本机、零网络请求；跨端迁移走 JSON 备份/导入（小票图片需手动复制）。
 
@@ -104,7 +104,7 @@ node tools/security-audit.js --list   # 附文件体积清单
 审核通过后再上传代码、提交审核。
 
 ### ④ 上传与提审
-1. 开发者工具右上角点 **上传**（版本号填 `1.0.3`）
+1. 开发者工具右上角点 **上传**（版本号填 `1.2.0`）
 2. mp 后台 → **版本管理 → 提交审核**
 3. 审核通过后点 **发布**
 
@@ -295,7 +295,7 @@ A：「我的」→「清空所有数据」→ 开始记你自己的账。
 
 ---
 
-**版本**：v1.0.3（视觉体系 4.0 · Fluent 2 暗色默认）
+**版本**：v1.2.0（视觉体系 4.0 · Fluent 2 暗色默认）
 **AppID**：wx7e44ad0c1a857e87
 **数据位置**：仅本机
 **第三方依赖**：无
