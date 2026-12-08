@@ -59,18 +59,19 @@ export function isValidUtf8(bytes: Uint8Array): boolean {
 }
 
 export function decodeUtf8(bytes: Uint8Array): string {
-  let out = '';
+  // 用数组收集再 join：几十万字符的账单走 += 在部分 JS 引擎上是 O(n²)
+  const out: string[] = [];
   let i = 0;
   while (i < bytes.length) {
     const byte = bytes[i];
     const need = sequenceLength(byte);
     if (need === 0) {
-      out += String.fromCharCode(byte);
+      out.push(String.fromCharCode(byte));
       i += 1;
       continue;
     }
     if (need < 0 || i + need >= bytes.length) {
-      out += '\uFFFD';
+      out.push('\uFFFD');
       i += 1;
       continue;
     }
@@ -79,43 +80,43 @@ export function decodeUtf8(bytes: Uint8Array): string {
       if ((bytes[i + k] & 0xc0) !== 0x80) valid = false;
     }
     if (!valid) {
-      out += '\uFFFD';
+      out.push('\uFFFD');
       i += 1;
       continue;
     }
     const cp = readCodePoint(bytes, i, need);
     if (cp < 0x10000) {
-      out += String.fromCharCode(cp);
+      out.push(String.fromCharCode(cp));
     } else {
       const hi = cp - 0x10000;
-      out += String.fromCharCode(0xd800 + (hi >> 10), 0xdc00 + (hi & 0x3ff));
+      out.push(String.fromCharCode(0xd800 + (hi >> 10), 0xdc00 + (hi & 0x3ff)));
     }
     i += need + 1;
   }
-  return out;
+  return out.join('');
 }
 
 /** 单字节保持 ASCII，双字节查表，非法序列输出 U+FFFD 并前移一字节。 */
 export function decodeGbk(bytes: Uint8Array): string {
-  let out = '';
+  const out: string[] = [];
   let i = 0;
   while (i < bytes.length) {
     const byte = bytes[i];
     if (byte < 0x80) {
-      out += String.fromCharCode(byte);
+      out.push(String.fromCharCode(byte));
       i += 1;
       continue;
     }
     const trail = i + 1 < bytes.length ? bytes[i + 1] : -1;
     if (byte >= 0x81 && byte <= 0xfe && trail >= 0x40 && trail <= 0xfe && trail !== 0x7f) {
-      out += GBK_TABLE.charAt(gbkIndex(byte, trail));
+      out.push(GBK_TABLE.charAt(gbkIndex(byte, trail)));
       i += 2;
       continue;
     }
-    out += '\uFFFD';
+    out.push('\uFFFD');
     i += 1;
   }
-  return out;
+  return out.join('');
 }
 
 export function decodeBytes(input: ArrayBuffer | Uint8Array): DecodeResult {

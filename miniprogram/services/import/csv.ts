@@ -24,6 +24,11 @@ function isBlankRow(fields: readonly string[]): boolean {
   return fields.every((field) => field.trim() === '');
 }
 
+/** 数据行必然含日期；页脚汇总行不含，用它把「格式错误」和「说明行」区分开 */
+function looksLikeDataRow(fields: readonly string[]): boolean {
+  return fields.some((field) => /\d{4}-\d{2}-\d{2}/.test(field));
+}
+
 /**
  * 扫描表头并切分表体。
  * @param matcher 判断某一行是否为表头，由各适配器提供
@@ -47,12 +52,13 @@ export function scanCsv(text: string, matcher: HeaderMatcher, sourceName: string
       const blank = isBlankRow(fields);
       tail.push(fields);
       if (body.error) {
-        if (!blank) malformed += 1;
+        if (!blank && looksLikeDataRow(fields)) malformed += 1;
         continue;
       }
       if (blank) continue;
       if (fields.length !== headers.length) {
-        malformed += 1;
+        // 页脚汇总行（共 N 笔记录 / 分隔线）列数天然不同，不能算作无法识别的数据行
+        if (looksLikeDataRow(fields)) malformed += 1;
         continue;
       }
       rows.push(fields);

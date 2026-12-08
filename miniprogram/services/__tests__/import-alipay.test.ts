@@ -211,6 +211,8 @@ describe('支付宝解析', () => {
     expect(preview.declared.total).toBe(3);
     expect(preview.selfChecked).toBe(false);
     expect(preview.differences.length).toBeGreaterThan(0);
+    // 页脚汇总行（共 N 笔记录）列数与表头不同，但不应被算成「无法识别行」
+    expect(preview.errorRows).toBe(0);
   });
 
   it('汇总口径一致时 selfChecked=true', () => {
