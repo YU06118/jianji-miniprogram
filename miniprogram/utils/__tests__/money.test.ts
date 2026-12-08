@@ -1,6 +1,7 @@
 
 import {
   canSaveAmount,
+  coerceAmountInput,
   formatSignedYuan,
   formatYuan,
   parseAmountToCents,
@@ -47,6 +48,39 @@ describe('sanitizeAmountInput', () => {
   it('拒绝负号与多小数点', () => {
     expect(sanitizeAmountInput('-1')).toBeNull();
     expect(sanitizeAmountInput('1.2.3')).toBeNull();
+  });
+});
+
+describe('coerceAmountInput（系统键盘输入收敛）', () => {
+  it.each([
+    ['', ''],
+    ['12', '12'],
+    ['12.', '12.'],
+    ['.5', '0.5'],
+    ['.', '0.'],
+    ['12.345', '12.34'],
+    ['1000000000', '100000000'],
+    ['007', '7'],
+    ['00', '0'],
+    ['0.05', '0.05'],
+    ['1.2.3', '1.2'],
+    ['-5', '5'],
+    ['¥1,234.50', '1234.50'],
+    ['abc', ''],
+    ['1e3', '13'],
+  ])('输入 %p -> %p', (raw, expected) => {
+    expect(coerceAmountInput(raw)).toBe(expected);
+  });
+
+  it('收敛结果一定能被 sanitizeAmountInput 接受', () => {
+    for (const raw of ['', '.', '00', '12.345', '9999999999.999', 'a.b.c', '0.0.0']) {
+      const coerced = coerceAmountInput(raw);
+      expect(sanitizeAmountInput(coerced)).toBe(coerced);
+    }
+  });
+
+  it('非字符串返回空串', () => {
+    expect(coerceAmountInput(123 as unknown as string)).toBe('');
   });
 });
 

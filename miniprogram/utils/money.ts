@@ -13,6 +13,21 @@ export function sanitizeAmountInput(raw: string): string | null {
   return value;
 }
 
+/**
+ * 把系统键盘 / 粘贴进来的任意文本收敛为合法金额文本（结果一定通过 sanitizeAmountInput）：
+ * 只保留数字和第一个小数点，整数最多 MAX_INTEGER_DIGITS 位、小数最多 2 位，多余前导 0 去掉。
+ * 末尾的小数点会保留（如 "12."），让用户可以继续输入小数。
+ */
+export function coerceAmountInput(raw: string): string {
+  if (typeof raw !== 'string') return '';
+  const digitsOnly = raw.replace(/[^\d.]/g, '');
+  if (digitsOnly === '') return '';
+  const [head = '', firstDecimal = ''] = digitsOnly.split('.');
+  const integer = (head.replace(/^0+/, '') || '0').slice(0, MAX_INTEGER_DIGITS);
+  if (!digitsOnly.includes('.')) return integer;
+  return `${integer}.${firstDecimal.slice(0, 2)}`;
+}
+
 export function parseAmountToCents(raw: string): number | null {
   const clean = sanitizeAmountInput(raw);
   if (clean === null) return null;

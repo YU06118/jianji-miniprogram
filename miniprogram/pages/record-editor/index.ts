@@ -3,9 +3,7 @@ import type { Account, BillRecord, CompatInfo, RecordType } from '../../types';
 import { listAccounts, ensurePresetAccounts } from '../../services/category.service';
 import { createRecord, getRecord, updateRecord } from '../../services/record.service';
 import { todayISO8 } from '../../utils/date';
-import { canSaveAmount, formatYuan, parseAmountToCents } from '../../utils/money';
-import { EMPTY_KEYPAD, keypadFromString, pressKey } from '../../utils/keypad';
-import type { KeypadState } from '../../utils/keypad';
+import { canSaveAmount, coerceAmountInput, formatYuan, parseAmountToCents } from '../../utils/money';
 import { getThemeBootstrap } from '../../utils/nav';
 import { pickAndCompressImages } from '../../utils/image';
 import { showErrorToast, showSuccessToast } from '../../utils/logger';
@@ -20,7 +18,6 @@ interface EditorData {
   type: RecordType;
   accounts: Account[];
   selectedAccountId: string;
-  keypad: KeypadState;
   amountText: string;
   canSave: boolean;
   date: string;
@@ -42,8 +39,7 @@ Page({
     type: 'expense' as RecordType,
     accounts: [] as Account[],
     selectedAccountId: '',
-    keypad: EMPTY_KEYPAD,
-    amountText: '0',
+    amountText: '',
     canSave: false,
     date: '',
     note: '',
@@ -64,7 +60,7 @@ Page({
     }
     const type: RecordType = record?.type ?? 'expense';
     const selectedAccountId = record?.accountId ?? accounts.find((a) => a.type === type)?._id ?? '';
-    const keypad = record ? keypadFromString(formatYuan(record.amountInCents)) : EMPTY_KEYPAD;
+    const amountText = record ? formatYuan(record.amountInCents) : '';
     this.setData({
       ...getThemeBootstrap(),
       today: todayISO8(),
@@ -72,9 +68,8 @@ Page({
       type,
       accounts: accounts.filter((a) => a.type === type),
       selectedAccountId,
-      keypad,
-      amountText: keypad.display,
-      canSave: canSaveAmount(keypad.display, !!selectedAccountId),
+      amountText,
+      canSave: canSaveAmount(amountText, !!selectedAccountId),
       date: record?.date ?? todayISO8(),
       note: record?.note ?? '',
       images: record?.images ?? [],
@@ -103,9 +98,42 @@ Page({
     this.syncCanSave();
   },
 
-  onKey(event: { detail: { key: string } }): void {
-    const keypad = pressKey(this.data.keypad, event.detail.key);
-    this.setData({ keypad, amountText: keypad.display });
+  /** 系统键盘每输入一个字符都会先收敛成合法金额，非法字符 / 多余位数当场截断 */
+  onAmountInput(event: { detail: { value: string } }): void {
+    this.applyAmount(coerceAmountInput(event.detail.value));
+  },
+
+  /** 聚焦时还原成便于编辑的原值：去掉末尾补的 0，金额为 0 时直接清空 */
+  onAmountFocus(): void {
+    const text = this.data.amountText;
+    if (parseAmountToCents(text) === 0) {
+      this.setData({ amountText: '' });
+      return;
+    }
+    this.setData({ amountText: text.includes('.') ? text.replace(/\.?0+$/, '') : text });
+  },
+
+  /** 失焦时统一显示两位小数，与首页 / 详情的金额格式一致 */
+  onAmountBlur(): void {
+    const text = this.data.amountText;
+    if (text === '') return;
+    this.applyAmount(formatYuan(parseAmountToCents(text) ?? 0));
+  },
+
+  /** 系统键盘上的「完成」只负责收起键盘 */
+  onAmountConfirm(): void {
+    wx.hideKeyboard();
+  },
+
+  /**
+   * 原生 input 只在数据变化时回写显示；收敛结果与旧值相同（例如刚敲的字符被忽略）时，
+   * 先写一个不同的中间值再写回，输入框才会回退到合法金额。
+   */
+  applyAmount(next: string): void {
+    if (next === this.data.amountText) {
+      this.setData({ amountText: next === '' ? '0' : '' });
+    }
+    this.setData({ amountText: next });
     this.syncCanSave();
   },
 
@@ -193,7 +221,9 @@ Page({
   },
 
   closeWithAnimation(): void {
-    if (this.data.closing) return; 
+    if (this.data.closing) return;
+    // 系统键盘可能还开着，先收起，避免回到上一页时键盘残留
+    wx.hideKeyboard();
     this.setData({ closing: true });
     (this as { _exitTimer?: ReturnType<typeof setTimeout> })._exitTimer = setTimeout(() => {
       wx.navigateBack();

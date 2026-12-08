@@ -1,8 +1,8 @@
 .editor-root {
   position: relative;
   min-height: 100vh;
-  /* 底部固定为「保存 + 数字键盘」，给页面留出等高的滚动空间，避免凭证行被挡住 */
-  padding-bottom: calc(260px + env(safe-area-inset-bottom));
+  /* 保存按钮跟在内容后面排布，底部只需留出安全区 */
+  padding-bottom: calc(var(--sp-4) + env(safe-area-inset-bottom));
   animation: editor-slide-in var(--dur-enter) var(--ease-standard);
 }
 
@@ -92,6 +92,29 @@
 
 .editor-amount__sign {
   font-size: var(--fs-amount-md);
+}
+
+/* 金额用系统键盘输入：输入框与原来的大字同字号、同颜色 */
+.editor-amount__input {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--fs-amount-lg) * 1.2);
+  line-height: calc(var(--fs-amount-lg) * 1.2);
+  font-size: var(--fs-amount-lg);
+  font-weight: 700;
+}
+
+.text-expense .editor-amount__input {
+  color: var(--color-expense);
+}
+
+.text-income .editor-amount__input {
+  color: var(--color-income);
+}
+
+.editor-amount__placeholder {
+  color: var(--color-text-3);
+  font-weight: 700;
 }
 
 .editor-categories {
@@ -264,11 +287,5 @@
 }
 
 .editor-footer {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-content);
-  background: var(--color-bg-bottom);
-  padding: var(--sp-3) var(--page-gutter) 0;
+  margin: 0 var(--page-gutter) var(--sp-4);
 }

@@ -21,7 +21,20 @@
     <view class="editor-amount__label">{{type === 'income' ? '收入金额' : '支出金额'}}</view>
     <view class="editor-amount__value {{type === 'income' ? 'text-income' : 'text-expense'}}">
       <text class="editor-amount__sign">{{type === 'income' ? '+' : '−'}}</text>
-      <text class="num">{{amountText}}</text>
+      <input
+        class="editor-amount__input num"
+        type="digit"
+        value="{{amountText}}"
+        placeholder="0"
+        placeholder-class="editor-amount__placeholder"
+        maxlength="12"
+        confirm-type="done"
+        cursor-spacing="24"
+        bindinput="onAmountInput"
+        bindfocus="onAmountFocus"
+        bindblur="onAmountBlur"
+        bindconfirm="onAmountConfirm"
+      />
     </view>
   </glass-card>
 
@@ -83,7 +96,6 @@
 
   <view class="editor-footer">
     <glass-button variant="primary" block disabled="{{!canSave}}" bind:tapbutton="onSave">保存</glass-button>
-    <amount-pad show bind:key="onKey" />
   </view>
 </view>
 
