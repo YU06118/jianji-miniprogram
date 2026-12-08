@@ -388,6 +388,36 @@ ok('目标 id 不存在：不改数据、不写流水', (() => {
   return r.actual === 0 && JSON.stringify(store.getGoals()) === before
 })())
 
+console.log('\n=== 13. 恢复备份目标去重（D5） ===')
+store.getGoals().forEach(function (g) { store.deleteGoal(g.id) })
+const gA = store.addGoal({ name: '去重A', target: 1000, saved: 300 })
+const gB = store.addGoal({ name: '本地独有B', target: 500, saved: 20 })
+const backupText = store.exportJSON()
+
+store.importJSON(backupText)
+ok('恢复自身备份：目标不翻倍', store.getGoals().length === 2,
+  '实际 ' + store.getGoals().length + ' 个')
+ok('恢复后同 id 目标仍只有一份', store.getGoals().filter(g => g.id === gA.id).length === 1)
+
+store.updateGoal(gA.id, { saved: 1 })
+const r5 = store.importJSON(backupText)
+const gA2 = store.getGoals().filter(g => g.id === gA.id)[0]
+ok('备份里的已存额覆盖本地改动（就地更新）', near(gA2.saved, 300), gA2.saved)
+ok('恢复结果提示区分新增/更新', /新增 0/.test(r5.msg) && /更新 2/.test(r5.msg), r5.msg)
+ok('本地独有目标保留', !!store.getGoals().filter(g => g.id === gB.id)[0])
+
+/* 目标数超上限：只保留上限内的，且提示未导入 */
+while (store.getGoals().length < S.LIMITS.GOALS) {
+  store.addGoal({ name: '填充' + store.getGoals().length, target: 100 })
+}
+const r5b = store.importJSON(JSON.stringify({
+  app: 'mama-ledger',
+  months: {},
+  goals: [{ id: 'brand-new-goal', name: '新目标超限', target: 100, saved: 0 }]
+}))
+ok('目标已满时新增被截断并提示', store.getGoals().length === S.LIMITS.GOALS &&
+  r5b.goals.added === 0 && r5b.goals.dropped === 1 && /超上限未导入 1/.test(r5b.msg), r5b.msg)
+
 console.log('\n' + '='.repeat(46))
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项')
 console.log('='.repeat(46) + '\n')

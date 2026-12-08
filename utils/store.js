@@ -802,6 +802,36 @@ function exportJSON() {
 }
 
 /**
+ * 合并攒钱目标：按 id 对齐，同 id 以备份版本为准（就地替换），本地独有的保留。
+ * 旧实现是直接 concat —— 恢复一次自己的备份，目标就整份复制一遍。
+ */
+function mergeGoals(current, incoming) {
+  const out = (Array.isArray(current) ? current : []).slice(0, S.LIMITS.GOALS)
+  let added = 0
+  let replaced = 0
+  let dropped = 0
+  const list = Array.isArray(incoming) ? incoming : []
+  for (let i = 0; i < list.length; i++) {
+    const g = list[i]
+    if (!g || !g.id) continue
+    let hit = -1
+    for (let j = 0; j < out.length; j++) {
+      if (out[j] && out[j].id === g.id) { hit = j; break }
+    }
+    if (hit >= 0) {
+      out[hit] = g
+      replaced++
+    } else if (out.length < S.LIMITS.GOALS) {
+      out.push(g)
+      added++
+    } else {
+      dropped++
+    }
+  }
+  return { list: out, added: added, replaced: replaced, dropped: dropped }
+}
+
+/**
  * 从备份文本恢复。这是外部文本进入本系统的唯一入口，全部清洗后再落盘：
  * 控大小 → 验结构 → 白名单重建每一条 → 限额封顶。
  * 返回 { ok, msg }
@@ -814,8 +844,24 @@ function importJSON(text) {
     saveRecords(keys[i], r.months[keys[i]])
   }
   if (r.settings && Object.keys(r.settings).length) saveSettings(r.settings)
-  if (r.goals.length) saveGoals(getGoals().concat(r.goals))
-  return { ok: true, msg: r.msg, dropped: r.dropped }
+
+  // 目标按 id 合并而不是拼接，避免「恢复自己的备份 → 目标翻倍」
+  let goals = { added: 0, replaced: 0, dropped: 0 }
+  if (r.goals.length) {
+    const merged = mergeGoals(getGoals(), r.goals)
+    goals = { added: merged.added, replaced: merged.replaced, dropped: merged.dropped }
+    saveGoals(merged.list)
+  }
+
+  const parts = ['已恢复 ' + r.kept + ' 笔记录']
+  if (r.goals.length) {
+    let g = '目标 ' + r.goals.length + ' 个（新增 ' + goals.added + '、更新 ' + goals.replaced
+    if (goals.dropped) g += '、超上限未导入 ' + goals.dropped
+    parts.push(g + '）')
+  }
+  if (r.dropped) parts.push('跳过 ' + r.dropped + ' 条异常数据')
+
+  return { ok: true, msg: parts.join('，'), dropped: r.dropped + goals.dropped, goals: goals }
 }
 
 /** 清空全部数据 */

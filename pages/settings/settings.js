@@ -111,7 +111,7 @@ Page({
         }
         wx.showModal({
           title: '确认恢复？',
-          content: '同一个月的记录会被备份里的内容替换掉，其他月份不受影响。',
+          content: '同一个月的记录会被备份里的内容替换掉，其他月份不受影响；攒钱目标按 id 合并，不会重复。',
           confirmText: '恢复',
           confirmColor: '#C42B1C',
           success(r) {
