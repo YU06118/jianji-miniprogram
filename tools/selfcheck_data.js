@@ -362,6 +362,32 @@ ok('同月编辑不受迁移逻辑影响', (() => {
   return after && near(after.amount, 45) && after.note === '同月改' && store.lastWriteOk() === true
 })())
 
+console.log('\n=== 12. 攒钱目标存取（D4） ===')
+const G4 = store.addGoal({ name: 'D4测试', target: 1000, saved: 300 })
+ok('取出超过余额：只扣实际有的钱，流水同步', (() => {
+  const r = store.depositToGoal(G4.id, -500)
+  const g = store.getGoals().filter(function (x) { return x.id === G4.id })[0]
+  return near(r.actual, -300) && near(g.saved, 0) &&
+    near(g.logs[g.logs.length - 1].amount, -300)
+})())
+ok('余额为 0 时再取：不产生空流水', (() => {
+  const before = store.getGoals().filter(function (x) { return x.id === G4.id })[0].logs.length
+  const r = store.depositToGoal(G4.id, -100)
+  const after = store.getGoals().filter(function (x) { return x.id === G4.id })[0].logs.length
+  return r.actual === 0 && after === before
+})())
+ok('存入超过上限：按上限实际额记账', (() => {
+  const g2 = store.addGoal({ name: '上限测试', target: S.LIMITS.AMOUNT_MAX, saved: S.LIMITS.AMOUNT_MAX - 1 })
+  const r = store.depositToGoal(g2.id, 100)
+  const g = store.getGoals().filter(function (x) { return x.id === g2.id })[0]
+  return near(r.actual, 1) && near(g.saved, S.LIMITS.AMOUNT_MAX)
+})())
+ok('目标 id 不存在：不改数据、不写流水', (() => {
+  const before = JSON.stringify(store.getGoals())
+  const r = store.depositToGoal('not-exist', 100)
+  return r.actual === 0 && JSON.stringify(store.getGoals()) === before
+})())
+
 console.log('\n' + '='.repeat(46))
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项')
 console.log('='.repeat(46) + '\n')

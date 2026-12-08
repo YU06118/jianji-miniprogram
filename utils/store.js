@@ -437,25 +437,41 @@ function deleteGoal(id) {
   return list
 }
 
-/** 给目标存一笔 / 取一笔（delta 为正表示存钱） */
+/**
+ * 给目标存一笔 / 取一笔（delta 为正表示存钱）。
+ * 返回 { list, actual }：actual 是**实际**发生额（元，带方向）。
+ * 取出超过余额、存入超过上限时，余额会被夹住，流水必须按实际额记，
+ * 否则「已存 300 取 500」会留下 -500 的流水，账永远对不上。
+ */
 function depositToGoal(id, delta, note) {
   const d = S.cleanDelta(delta)
-  if (!d) return getGoals()
-  const list = getGoals().map(function (g) {
+  const current = getGoals()
+  if (!d) return { list: current, actual: 0 }
+
+  let actual = 0
+  let found = false
+  const list = current.map(function (g) {
     if (g.id !== id) return g
+    found = true
     const next = Object.assign({}, g)
-    const raw = M.toCents(next.saved) + M.toCents(d)
-    next.saved = M.toYuan(Math.max(0, Math.min(raw, M.toCents(S.LIMITS.AMOUNT_MAX))))
+    const before = M.toCents(next.saved)
+    const cap = M.toCents(S.LIMITS.AMOUNT_MAX)
+    const after = Math.max(0, Math.min(before + M.toCents(d), cap))
+    actual = M.toYuan(after - before)
+    next.saved = M.toYuan(after)
+    if (!actual) return next                    // 无可存/可取，不写空流水
     next.logs = (Array.isArray(next.logs) ? next.logs : []).slice(-499).concat([{
-      amount: d,
+      amount: actual,
       date: D.today(),
       ts: Date.now(),
       note: S.cleanText(note, S.LIMITS.NOTE)
     }])
     return next
   })
+
+  if (!found || !actual) return { list: current, actual: 0 }
   saveGoals(list)
-  return list
+  return { list: list, actual: actual }
 }
 
 /* ---------------- 统计聚合 ---------------- */

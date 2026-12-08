@@ -253,21 +253,35 @@ Page({
       return
     }
     const delta = this.data.depositMode === 'out' ? -amt : amt
-    const goal = store.getGoals().filter(function (g) { return g.id === this.data.depositGoal.id }.bind(this))[0]
+    const goalId = this.data.depositGoal.id
+    const goal = store.getGoals().filter(function (g) { return g.id === goalId })[0]
     if (!goal) {
       wx.showToast({ title: '目标已不存在', icon: 'none' })
       return
     }
-    store.depositToGoal(this.data.depositGoal.id, delta)
-    // P0：写库失败或目标 id 无效时不弹成功
+
+    // 按「实际发生额」反馈：取超余额只扣到 0、存超上限只存到上限
+    const res = store.depositToGoal(goalId, delta)
+    if (!res.actual) {
+      wx.showToast({
+        title: delta < 0 ? '已经取不出更多了' : '已经到目标金额上限了',
+        icon: 'none'
+      })
+      return
+    }
+    // P0：写库失败时不弹成功、不关弹层
     if (!store.lastWriteOk()) {
       wx.showToast({ title: '保存失败，空间可能已满', icon: 'none' })
       return
     }
-    wx.showToast({
-      title: (delta > 0 ? '存进 ¥' : '取出 ¥') + M.fmt(amt),
-      icon: 'none'
-    })
+
+    const real = Math.abs(res.actual)
+    const clipped = real < amt - 0.005
+    let title
+    if (delta > 0) title = (clipped ? '只存进 ¥' : '存进 ¥') + M.fmt(real) + (clipped ? '（已达上限）' : '')
+    else title = (clipped ? '只取出 ¥' : '取出 ¥') + M.fmt(real) + (clipped ? '（余额不足）' : '')
+
+    wx.showToast({ title: title, icon: 'none' })
     this.setData({ sheetMode: '' })
     this.load()
   },
