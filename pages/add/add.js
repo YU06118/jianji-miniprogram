@@ -56,7 +56,16 @@ Page({
   onShow() {
     T.playEnter(this)  // 页面转场：内容淡入（配合系统右滑/tab切换）
     this.applyAppearance()
-    this.consumePendingEdit()  // 首页点记录 → switchTab 传来的编辑目标
+    const editing = this.consumePendingEdit()  // 首页点记录 → switchTab 传来的编辑目标
+    if (editing) {
+      this._needFocusOnShow = false
+    } else if (this._needFocusOnShow) {
+      // 上一笔保存后刚复位：回到本页再聚焦，避免跳页途中弹一下键盘
+      this._needFocusOnShow = false
+      this.setData({ amountFocus: true })
+    }
+    // 兜底：任何异常残留的提交锁，回到本页都必须是可提交状态
+    if (!editing) this._submitting = false
     this.loadTodaySummary()  // 从首页/别页返回时刷新当日累计
   },
 
@@ -257,6 +266,7 @@ Page({
   commit(payload) {
     const amount = M.parse(payload.amount)
     if (!(amount > 0)) {
+      this._submitting = false
       wx.showToast({ title: '先输入金额', icon: 'none' })
       return
     }
@@ -279,16 +289,46 @@ Page({
         date: payload.date
       })
     }
-    // P0：写库失败时不弹成功、不跳页，保留表单让用户重试
+    // P0：写库失败时不弹成功、不跳页，保留表单让用户重试（并释放提交锁）
     if (!store.lastWriteOk()) {
+      this._submitting = false
       wx.showToast({ title: '保存失败，空间可能已满', icon: 'none' })
       return
     }
     wx.showToast({ title: editing ? '改好了' : '记好了', icon: 'success' })
 
+    // P0：本页是 tabBar 页、实例常驻，提交后必须复位：
+    // 否则 _submitting 永远为 true（按钮彻底失效）、金额/备注/编辑态残留（重复记账或一直覆盖同一条）
+    this.resetForm()
+
     setTimeout(function () {
       wx.navigateBack({ delta: 1, fail() { wx.switchTab({ url: '/pages/index/index' }) } })
     }, 420)
+  },
+
+  /** 提交成功后复位表单，回到「记一笔」的空白新增态 */
+  resetForm() {
+    this._submitting = false
+    this._needFocusOnShow = true
+    const today = D.today()
+    this.setData({
+      type: 'expense',
+      amountStr: '',
+      cat: 'food',
+      curCat: C.getCat('food'),
+      note: '',
+      date: today,
+      dateLabel: D.human(today),
+      catTouched: false,
+      autoHint: false,
+      editingId: '',
+      editingYm: '',
+      amountFocus: false
+    }, () => {
+      this.refreshCats()
+      this.loadTodaySummary()
+    })
+    wx.setNavigationBarTitle({ title: '记一笔' })
   },
 
   /* 外观模式：刷新根节点 class；不含原生层同步（由 app.syncAppearance 单向驱动） */
