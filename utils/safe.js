@@ -233,6 +233,7 @@ function parseBackup(text, uid) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return { ok: false, msg: '这不是本小程序的备份内容' }
   }
+  // 只认历史备份的格式标记（含旧名 mama-ledger），不认其它来源的 JSON
   if (data.app !== 'mama-ledger') {
     return { ok: false, msg: '这不是本小程序的备份内容' }
   }

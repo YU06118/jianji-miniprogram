@@ -898,6 +898,7 @@ function exportJSON() {
   const months = {}
   for (let i = 0; i < keys.length; i++) months[keys[i]] = getRecords(keys[i])
   const payload = {
+    // 备份格式兼容标记：历史备份都写 mama-ledger，改名会让旧备份全部读不进来
     app: 'mama-ledger',
     version: 1,
     exportedAt: new Date().toISOString(),

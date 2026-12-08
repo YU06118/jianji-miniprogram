@@ -80,11 +80,12 @@ Page({
 
     if (q && q.cat) {
       patch.cat = q.cat
-      patch.type = q.type || 'expense'
       patch.catTouched = true
+      patch.type = q.type === 'income' ? 'income' : 'expense'
+    } else if (q && q.type === 'income') {
+      // 只带 type 的深链（?type=income）也要能直接进收入模式
+      patch.type = 'income'
     }
-
-    if (q && q.type === 'income') patch.type = patch.type || 'income'
 
     // 新增页自动聚焦金额，编辑态不自动弹键盘
     patch.amountFocus = !(q && q.id && q.ym)

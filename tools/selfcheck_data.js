@@ -516,6 +516,15 @@ ok('显式传 0 才允许清零', near(store.getGoals()[0].saved, 0))
 store.updateGoal(g9.id, { saved: 150 })
 ok('正常修改已存额生效', near(store.getGoals()[0].saved, 150))
 
+console.log('\n=== 18. 标题 / sitemap / 备份兼容标记（D10） ===')
+const addJsonCfg = JSON.parse(fs.readFileSync(path.join(DIR, 'pages/add/add.json'), 'utf8'))
+ok('记账页导航标题与 tab 文案一致（记账）', addJsonCfg.navigationBarTitleText === '记账',
+  addJsonCfg.navigationBarTitleText)
+const sitemapCfg = JSON.parse(fs.readFileSync(path.join(DIR, 'sitemap.json'), 'utf8'))
+ok('sitemap 不允许索引任何页面', sitemapCfg.rules.every(r => r.action !== 'allow'),
+  JSON.stringify(sitemapCfg.rules))
+ok('备份格式标记保持 mama-ledger（旧备份仍可恢复）', JSON.parse(store.exportJSON()).app === 'mama-ledger')
+
 console.log('\n' + '='.repeat(46))
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项')
 console.log('='.repeat(46) + '\n')
