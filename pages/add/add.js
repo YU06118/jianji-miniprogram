@@ -292,7 +292,8 @@ Page({
     // P0：写库失败时不弹成功、不跳页，保留表单让用户重试（并释放提交锁）
     if (!store.lastWriteOk()) {
       this._submitting = false
-      wx.showToast({ title: '保存失败，空间可能已满', icon: 'none' })
+      const err = store.lastError && store.lastError()
+      wx.showToast({ title: (err && err.msg) || '保存失败，空间可能已满', icon: 'none' })
       return
     }
     wx.showToast({ title: editing ? '改好了' : '记好了', icon: 'success' })

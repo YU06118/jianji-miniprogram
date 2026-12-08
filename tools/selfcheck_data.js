@@ -449,6 +449,40 @@ ok('theme.json 深色选中色与代码计算一致（首帧不跳色）',
   String(themeJsonCfg.dark.tabSelectedColor).toUpperCase() === store.tabSelectedColor(true).toUpperCase(),
   themeJsonCfg.dark.tabSelectedColor + ' vs ' + store.tabSelectedColor(true))
 
+console.log('\n=== 15. 单月记满 2000 笔的拒绝（D7） ===')
+const ymFull = '2026-01'
+const fullList = []
+for (let i = 0; i < S.LIMITS.RECORDS_PER_MONTH; i++) {
+  fullList.push({
+    id: 'full' + i, type: 'expense', amount: 1, cat: 'food',
+    note: '压测', date: ymFull + '-01', ts: i
+  })
+}
+store.saveRecords(ymFull, fullList)
+const cntBefore = store.getRecords(ymFull).length
+const oldest = store.getRecords(ymFull)[cntBefore - 1]
+const overflow = store.addRecord({ amount: 2, date: ymFull + '-15', cat: 'food' })
+ok('满月后新增被明确拒绝（返回 null）', overflow === null)
+ok('记录数仍是 ' + cntBefore + '，不静默挤掉旧记录',
+  store.getRecords(ymFull).length === cntBefore && store.lastWriteOk() === false)
+ok('拒绝原因是「本月已满」而不是「空间不足」',
+  !!store.lastError() && store.lastError().code === 'month_full' &&
+  /2000/.test(store.lastError().msg), store.lastError() && store.lastError().msg)
+ok('最旧一条仍在库中', !!store.getRecords(ymFull).filter(r => r.id === oldest.id)[0])
+
+store.deleteRecord(ymFull, oldest.id)
+const again = store.addRecord({ amount: 2, date: ymFull + '-15', cat: 'food' })
+ok('删掉一条后可以正常再记', !!again && store.lastWriteOk() === true &&
+  store.getRecords(ymFull).length === cntBefore)
+
+const febRec = store.addRecord({ amount: 5, date: '2026-02-01', cat: 'food' })
+store.updateRecord('2026-02', febRec.id, { date: '2026-01-20' })
+ok('跨月改到已满月份：整体拒绝且原记录留在原月',
+  store.getRecords('2026-02').filter(r => r.id === febRec.id).length === 1 &&
+  store.getRecords('2026-01').filter(r => r.id === febRec.id).length === 0 &&
+  store.lastError() && store.lastError().code === 'month_full',
+  store.lastError() && store.lastError().msg)
+
 console.log('\n' + '='.repeat(46))
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项')
 console.log('='.repeat(46) + '\n')

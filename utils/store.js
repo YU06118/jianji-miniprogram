@@ -52,6 +52,7 @@ const storage = {
  */
 let _lastCriticalOk = true
 let _writeFailHandler = null
+let _lastError = null      // { code, msg }：最近一次关键写失败的原因，供 UI 精确提示
 
 /** app.js 启动时注册一次；仅关键写失败才回调 */
 function setWriteFailHandler(fn) {
@@ -61,14 +62,26 @@ function setWriteFailHandler(fn) {
 /** 紧邻一次用户写操作后调用：false = 这次真的没落盘 */
 function lastWriteOk() { return _lastCriticalOk }
 
+/** 最近一次写失败的原因；成功写后自动清空 */
+function lastError() { return _lastError }
+
+function setLastError(code, msg) {
+  _lastError = code ? { code: code, msg: msg } : null
+}
+
 /** 关键写：记录结果并通知 UI，返回是否成功 */
 function writeOrWarn(key, val) {
   let ok = false
   try { wx.setStorageSync(key, val); ok = true }
   catch (e) { ok = false }
   _lastCriticalOk = ok
-  if (!ok && _writeFailHandler) {
-    try { _writeFailHandler(key) } catch (ignore) { }
+  if (ok) {
+    _lastError = null
+  } else {
+    _lastError = { code: 'storage', msg: '保存失败，空间可能已满' }
+    if (_writeFailHandler) {
+      try { _writeFailHandler(key) } catch (ignore) { }
+    }
   }
   return ok
 }
@@ -300,7 +313,10 @@ function saveRecords(ym, list) {
   else dropMonthKey(ym)
 }
 
-/** 写入一笔，自动落到记录自身日期所属月份；金额非法返回 null（不落库） */
+/**
+ * 写入一笔，自动落到记录自身日期所属月份；金额非法返回 null（不落库）。
+ * 该月已满 2000 笔时**明确拒绝**（旧实现是 unshift 后 slice，静默挤掉最旧一条）。
+ */
 function addRecord(rec) {
   const r = rec && typeof rec === 'object' ? rec : {}
   const date = S.cleanDate(r.date) || D.today()
@@ -318,6 +334,11 @@ function addRecord(rec) {
     ts: S.cleanTs(r.ts, date)
   }
   const list = getRecords(ym)
+  if (list.length >= S.LIMITS.RECORDS_PER_MONTH) {
+    _lastCriticalOk = false
+    setLastError('month_full', '本月已满 ' + S.LIMITS.RECORDS_PER_MONTH + ' 笔，先删几笔再记')
+    return null
+  }
   list.unshift(item)
   list.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0) })
   saveRecords(ym, list)
@@ -384,7 +405,8 @@ function updateRecord(ym, id, patch) {
   if (getRecords(newYm).length >= S.LIMITS.RECORDS_PER_MONTH) {
     // 撤销删除，本次修改不生效，但一笔都不少
     saveRecords(ym, list)
-    markFailedAfterRollback()
+    _lastCriticalOk = false
+    setLastError('month_full', '目标月份已满 ' + S.LIMITS.RECORDS_PER_MONTH + ' 笔，改不过去')
     return list
   }
 
@@ -1008,6 +1030,7 @@ module.exports = {
   // 写入结果可观测性（P0）
   setWriteFailHandler,
   lastWriteOk,
+  lastError,
   // 基础
   initIfEmpty,
   getMonthKeys,
