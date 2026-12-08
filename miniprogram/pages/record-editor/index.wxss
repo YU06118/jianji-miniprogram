@@ -1,6 +1,8 @@
 .editor-root {
   position: relative;
   min-height: 100vh;
+  /* 底部固定为「保存 + 数字键盘」，给页面留出等高的滚动空间，避免凭证行被挡住 */
+  padding-bottom: calc(260px + env(safe-area-inset-bottom));
   animation: editor-slide-in var(--dur-enter) var(--ease-standard);
 }
 
