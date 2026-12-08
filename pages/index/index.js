@@ -259,9 +259,22 @@ Page({
     })
   },
 
+  /**
+   * 点记录进入编辑。
+   * add 是 tabBar 页，wx.navigateTo 跳 tabBar 页必失败（且不会触发任何提示），
+   * 因此改为 switchTab + globalData 传参，由 add 页 onShow 消费后立即清空。
+   */
   onRecTap(e) {
     const d = e.currentTarget.dataset
-    wx.navigateTo({ url: '/pages/add/add?id=' + d.id + '&ym=' + d.ym })
+    const app = getApp()
+    if (app && app.globalData) app.globalData.pendingEdit = { id: d.id, ym: d.ym }
+    wx.switchTab({
+      url: '/pages/add/add',
+      fail: function () {
+        if (app && app.globalData) app.globalData.pendingEdit = null
+        wx.showToast({ title: '打开失败，请重试', icon: 'none' })
+      }
+    })
   },
 
   onRecLong(e) {

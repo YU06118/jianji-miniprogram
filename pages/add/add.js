@@ -56,36 +56,20 @@ Page({
   onShow() {
     T.playEnter(this)  // 页面转场：内容淡入（配合系统右滑/tab切换）
     this.applyAppearance()
+    this.consumePendingEdit()  // 首页点记录 → switchTab 传来的编辑目标
     this.loadTodaySummary()  // 从首页/别页返回时刷新当日累计
   },
 
   onLoad(q) {
     store.initIfEmpty()
     const today = D.today()
-    let patch = {
+    const patch = {
       today: today,
       date: today,
       dateLabel: D.human(today)
     }
 
-    // 编辑已有记录
-    if (q && q.id && q.ym) {
-      const rec = store.getRecords(q.ym).filter(function (r) { return r.id === q.id })[0]
-      if (rec) {
-        patch = Object.assign(patch, {
-          editingId: rec.id,
-          editingYm: q.ym,
-          type: rec.type,
-          amountStr: String(rec.amount),
-          cat: rec.cat,
-          note: rec.note || '',
-          date: rec.date,
-          dateLabel: D.human(rec.date),
-          catTouched: true
-        })
-        wx.setNavigationBarTitle({ title: '改一笔' })
-      }
-    } else if (q && q.cat) {
+    if (q && q.cat) {
       patch.cat = q.cat
       patch.type = q.type || 'expense'
       patch.catTouched = true
@@ -94,12 +78,57 @@ Page({
     if (q && q.type === 'income') patch.type = patch.type || 'income'
 
     // 新增页自动聚焦金额，编辑态不自动弹键盘
-    patch.amountFocus = !patch.editingId
+    patch.amountFocus = !(q && q.id && q.ym)
 
     this.setData(patch, () => {
       this.refreshCats()
       this.loadTodaySummary()
+      // 带参直接进编辑（兼容深链）；首页点记录走 onShow 里的 pendingEdit
+      if (q && q.id && q.ym) this.loadEdit(q.ym, q.id)
     })
+  },
+
+  /**
+   * 消费首页写入的编辑目标。只在内存里传，消费后立刻清空，
+   * 避免下次切回「记账」tab 时又被当成编辑请求。
+   */
+  consumePendingEdit() {
+    const app = typeof getApp === 'function' ? getApp() : null
+    const pe = app && app.globalData ? app.globalData.pendingEdit : null
+    if (!pe || !pe.id || !pe.ym) return false
+    app.globalData.pendingEdit = null
+    return this.loadEdit(pe.ym, pe.id)
+  },
+
+  /** 把一条已有记录回填成编辑态；找不到时提示并退出编辑，避免误覆盖上一条 */
+  loadEdit(ym, id) {
+    const rec = store.getRecords(ym).filter(function (r) { return r.id === id })[0]
+    if (!rec) {
+      wx.showToast({ title: '这条记录找不到了', icon: 'none' })
+      this.setData({ editingId: '', editingYm: '' })
+      wx.setNavigationBarTitle({ title: '记一笔' })
+      return false
+    }
+    // 进入编辑是全新的一次提交，清掉可能残留的提交锁
+    this._submitting = false
+    this.setData({
+      editingId: rec.id,
+      editingYm: ym,
+      type: rec.type,
+      amountStr: String(rec.amount),
+      cat: rec.cat,
+      note: rec.note || '',
+      date: rec.date,
+      dateLabel: D.human(rec.date),
+      catTouched: true,
+      autoHint: false,
+      amountFocus: false
+    }, () => {
+      this.refreshCats()
+      this.loadTodaySummary()
+    })
+    wx.setNavigationBarTitle({ title: '改一笔' })
+    return true
   },
 
   /* ---------------- 视图数据 ---------------- */
