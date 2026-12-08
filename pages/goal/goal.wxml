@@ -101,7 +101,7 @@
       <view class="fl">
         <text class="fl-k">已经存了</text>
         <input class="fl-in num" type="digit" value="{{form.saved}}" data-k="saved" bindinput="onFormInput"
-               placeholder="0" placeholder-class="ph" />
+               placeholder="{{form.id ? '不改就留空' : '0'}}" placeholder-class="ph" />
         <text class="fl-unit">元</text>
       </view>
 

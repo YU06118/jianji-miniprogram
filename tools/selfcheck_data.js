@@ -503,6 +503,19 @@ const recEmpty = store.getRecentRecords(8)
 ok('新月份当月为空时，首页仍有上月记录可显示',
   recEmpty.length === 2 && recEmpty.every(r => r.ym === nov), recEmpty.length + ' 笔')
 
+console.log('\n=== 17. 目标「已存」留空不清零（D9） ===')
+store.getGoals().forEach(function (g) { store.deleteGoal(g.id) })
+const g9 = store.addGoal({ name: 'D9测试', target: 1000, saved: 300 })
+store.updateGoal(g9.id, { saved: null })
+ok('saved 传 null（表单留空）保持原已存额',
+  near(store.getGoals()[0].saved, 300), store.getGoals()[0].saved)
+store.updateGoal(g9.id, { name: 'D9改名' })
+ok('不传 saved 也不影响已存额', near(store.getGoals()[0].saved, 300))
+store.updateGoal(g9.id, { saved: 0 })
+ok('显式传 0 才允许清零', near(store.getGoals()[0].saved, 0))
+store.updateGoal(g9.id, { saved: 150 })
+ok('正常修改已存额生效', near(store.getGoals()[0].saved, 150))
+
 console.log('\n' + '='.repeat(46))
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项')
 console.log('='.repeat(46) + '\n')

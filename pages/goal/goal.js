@@ -179,12 +179,14 @@ Page({
       wx.showToast({ title: '填一下目标金额', icon: 'none' })
       return
     }
-    const saved = M.parse(f.saved)
+    // 已存额留空 = 不改（旧实现把空串解析成 0，编辑一次就把进度清零）
+    const savedRaw = String(f.saved === undefined || f.saved === null ? '' : f.saved).trim()
+    const saved = savedRaw === '' ? null : M.parse(savedRaw)
 
     if (f.id) {
       store.updateGoal(f.id, { name: name, emoji: f.emoji, target: target, saved: saved, deadline: f.deadline })
     } else {
-      if (!store.addGoal({ name: name, emoji: f.emoji, target: target, saved: saved, deadline: f.deadline })) {
+      if (!store.addGoal({ name: name, emoji: f.emoji, target: target, saved: saved || 0, deadline: f.deadline })) {
         wx.showToast({ title: '名称或金额不合规', icon: 'none' })
         return
       }

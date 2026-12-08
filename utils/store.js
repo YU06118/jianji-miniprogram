@@ -520,12 +520,14 @@ function updateGoal(id, patch) {
   const p = patch && typeof patch === 'object' ? patch : {}
   const list = getGoals().map(function (g) {
     if (g.id !== id) return g
+    // saved 传 null（表单留空）表示「不改」，不能当成 0 把已存进度清零
+    const savedInput = (p.saved === undefined || p.saved === null) ? g.saved : p.saved
     const merged = {
       id: g.id,
       name: S.cleanText(p.name === undefined ? g.name : p.name, S.LIMITS.GOAL_NAME) || g.name,
       emoji: S.cleanText(p.emoji === undefined ? g.emoji : p.emoji, 4) || g.emoji,
       target: S.cleanAmount(p.target === undefined ? g.target : p.target) || g.target,
-      saved: Math.max(0, S.cleanAmount(p.saved === undefined ? g.saved : p.saved)),
+      saved: Math.max(0, S.cleanAmount(savedInput)),
       deadline: p.deadline === undefined ? g.deadline : S.cleanDate(p.deadline),
       createdAt: g.createdAt,
       logs: Array.isArray(g.logs) ? g.logs.slice(-500) : []
