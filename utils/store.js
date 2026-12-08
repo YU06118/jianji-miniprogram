@@ -128,6 +128,67 @@ function themeColor() {
   return THEME_NAV[getTheme()] || THEME_NAV.pink
 }
 
+/* ---------------- 原生 tabBar 选中色（深色底对比度） ---------------- */
+
+const TAB_DARK_BG = '#1D1D1F'   // 深色 tabBar 底色，与 theme.json dark.tabBgColor 一致
+const TAB_MIN_CONTRAST = 4.5    // WCAG AA 正文对比度
+
+function _lin(c) {
+  const v = c / 255
+  return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+}
+
+/** 相对亮度（WCAG 2.x） */
+function luminance(hex) {
+  const h = String(hex || '').replace('#', '')
+  if (h.length !== 6) return 0
+  return 0.2126 * _lin(parseInt(h.slice(0, 2), 16)) +
+    0.7152 * _lin(parseInt(h.slice(2, 4), 16)) +
+    0.0722 * _lin(parseInt(h.slice(4, 6), 16))
+}
+
+/** 两色对比度，1 ~ 21 */
+function contrastRatio(a, b) {
+  const la = luminance(a)
+  const lb = luminance(b)
+  const hi = Math.max(la, lb)
+  const lo = Math.min(la, lb)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/** 把颜色按比例 t 向白色混合 */
+function _mixWhite(hex, t) {
+  const h = String(hex).replace('#', '')
+  const ch = [0, 2, 4].map(function (i) {
+    const c = parseInt(h.slice(i, i + 2), 16)
+    const v = Math.round(c + (255 - c) * t)
+    return (v < 16 ? '0' : '') + v.toString(16)
+  })
+  return ('#' + ch.join('')).toUpperCase()
+}
+
+/**
+ * 深色底上的强调色：品牌色对 #1D1D1F 不足 4.5:1 时向白色提亮，
+ * 二分到刚好达标（深色 tab 用 #0078D4 只有约 3.7:1，读不清）。
+ */
+function liftForDark(hex, bg, min) {
+  if (contrastRatio(hex, bg) >= min) return hex
+  let lo = 0
+  let hi = 1
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2
+    if (contrastRatio(_mixWhite(hex, mid), bg) >= min) hi = mid
+    else lo = mid
+  }
+  return _mixWhite(hex, hi)
+}
+
+/** tabBar 选中色：浅底用品牌色，深底用提亮后的品牌色 */
+function tabSelectedColor(dark) {
+  const c = themeColor()
+  return dark ? liftForDark(c, TAB_DARK_BG, TAB_MIN_CONTRAST) : c
+}
+
 /**
  * 品牌色的浅色档，用于图表柱子（0 = 原色，数值越大越接近白）。
  * 图表色不能用 CSS 变量，只能由 JS 算出来——否则切主题时页面变了、图表还是旧色。
@@ -969,6 +1030,8 @@ module.exports = {
   setTheme,
   themeClass,
   themeColor,
+  tabSelectedColor,
+  contrastRatio,
   themeTint,
   themeList,
   THEMES,

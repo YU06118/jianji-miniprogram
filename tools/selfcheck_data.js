@@ -418,6 +418,37 @@ const r5b = store.importJSON(JSON.stringify({
 ok('目标已满时新增被截断并提示', store.getGoals().length === S.LIMITS.GOALS &&
   r5b.goals.added === 0 && r5b.goals.dropped === 1 && /超上限未导入 1/.test(r5b.msg), r5b.msg)
 
+console.log('\n=== 14. 深色 tabBar 选中色对比度（D6） ===')
+// 独立实现一份 WCAG 相对亮度，避免用被测函数自证
+function lumWCAG(hex) {
+  const ch = [1, 3, 5].map(function (i) {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+  })
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+}
+function crWCAG(a, b) {
+  const la = lumWCAG(a)
+  const lb = lumWCAG(b)
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
+const lowContrast = []
+const lightChanged = []
+store.themeList().forEach(function (t) {
+  store.setTheme(t.key)
+  const darkColor = store.tabSelectedColor(true)
+  const ratio = crWCAG(darkColor, '#1D1D1F')
+  if (ratio < 4.5) lowContrast.push(t.key + ' ' + darkColor + ' ' + ratio.toFixed(2) + ':1')
+  if (store.tabSelectedColor(false) !== store.themeColor()) lightChanged.push(t.key)
+})
+ok('四种主题的深色选中色对 #1D1D1F 均 ≥ 4.5:1', lowContrast.length === 0, lowContrast.join('、'))
+ok('浅色选中色仍等于品牌色', lightChanged.length === 0, lightChanged.join('、'))
+store.setTheme('pink')
+const themeJsonCfg = JSON.parse(fs.readFileSync(path.join(DIR, 'theme.json'), 'utf8'))
+ok('theme.json 深色选中色与代码计算一致（首帧不跳色）',
+  String(themeJsonCfg.dark.tabSelectedColor).toUpperCase() === store.tabSelectedColor(true).toUpperCase(),
+  themeJsonCfg.dark.tabSelectedColor + ' vs ' + store.tabSelectedColor(true))
+
 console.log('\n' + '='.repeat(46))
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项')
 console.log('='.repeat(46) + '\n')

@@ -60,7 +60,7 @@ App({
    */
   syncAppearance() {
     const dark = store.isDark()
-    const accent = store.themeColor()   // 前景强调色，深浅底上都够亮
+    const tabAccent = store.tabSelectedColor(dark) // 深底 tabBar 需要更亮的一档，浅底就是品牌色
 
     // 导航栏：solid 底 + 白字（所有 solid 色均验证白字 ≥4.5:1）
     if (wx.setNavigationBarColor) {
@@ -75,7 +75,7 @@ App({
     if (wx.setTabBarStyle) {
       wx.setTabBarStyle({
         color: dark ? '#9E9E9E' : '#686868',
-        selectedColor: accent,
+        selectedColor: tabAccent,
         backgroundColor: dark ? '#1D1D1F' : '#FFFFFF',
         borderStyle: dark ? 'black' : 'white',
         fail() { }
