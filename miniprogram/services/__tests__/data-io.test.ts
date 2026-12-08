@@ -82,4 +82,36 @@ describe('applyImport', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0]._id).toBe('r2');
   });
+
+  it('导入时清掉非法图片图标，合法 dataURL 保留', () => {
+    const base = {
+      name: '宠物',
+      type: 'expense' as const,
+      icon: '🐱',
+      color: '#8B7BE8',
+      sortOrder: 0,
+      builtIn: false,
+      isDeleted: false,
+      createdAt: '',
+      updatedAt: '',
+    };
+    const valid = validateImport({
+      accounts: [
+        { ...base, _id: 'a1', iconImage: 'data:text/html;base64,PHNjcmlwdD4=' },
+        { ...base, _id: 'a2', iconImage: 'data:image/png;base64,iVBORw0KGgo=' },
+      ],
+      records: [],
+      budgets: [],
+    });
+    expect(valid.valid).toBe(true);
+    expect(applyImport(valid)).toBe(true);
+    const stored = JSON.parse(adapter.getItem(STORAGE_KEYS.accounts) ?? '[]') as Array<{
+      _id: string;
+      iconImage?: string;
+    }>;
+    expect(stored.find((a) => a._id === 'a1')?.iconImage).toBe('');
+    expect(stored.find((a) => a._id === 'a2')?.iconImage).toBe(
+      'data:image/png;base64,iVBORw0KGgo=',
+    );
+  });
 });

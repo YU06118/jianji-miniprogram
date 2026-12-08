@@ -5,9 +5,12 @@ import {
   buildPresetAccounts,
   ensurePresetAccounts,
   createAccount,
+  updateAccount,
   deleteAccount,
   reorderAccounts,
   listAccounts,
+  sanitizeIconImage,
+  MAX_ICON_IMAGE_LENGTH,
 } from '../category.service';
 
 function memoryAdapter(): StorageAdapter {
@@ -84,5 +87,48 @@ describe('category.service', () => {
     const reversed = presets.map((a) => a._id).reverse();
     reorderAccounts(reversed);
     expect(listAccounts()[0]._id).toBe(reversed[0]);
+  });
+
+  it('图片图标：只接受 png/jpeg dataURL，非法或超长一律清空', () => {
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    expect(sanitizeIconImage(png)).toBe(png);
+    expect(sanitizeIconImage('data:image/jpeg;base64,/9j/4AAQ')).toBe(
+      'data:image/jpeg;base64,/9j/4AAQ',
+    );
+    expect(sanitizeIconImage('https://example.com/a.png')).toBe('');
+    expect(sanitizeIconImage('data:text/html;base64,PHNjcmlwdD4=')).toBe('');
+    expect(sanitizeIconImage(`data:image/png;base64,${'A'.repeat(MAX_ICON_IMAGE_LENGTH)}`)).toBe('');
+  });
+
+  it('新增分类可带图片图标，编辑可替换和清除', () => {
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    const account = createAccount({
+      name: '宠物',
+      type: 'expense',
+      icon: '🐱',
+      iconImage: png,
+      color: '#8B7BE8',
+    });
+    expect(account.iconImage).toBe(png);
+    expect(listAccounts().find((a) => a._id === account._id)?.iconImage).toBe(png);
+
+    const jpeg = 'data:image/jpeg;base64,/9j/4AAQ';
+    updateAccount(account._id, { iconImage: jpeg });
+    expect(listAccounts().find((a) => a._id === account._id)?.iconImage).toBe(jpeg);
+
+    updateAccount(account._id, { iconImage: '' });
+    expect(listAccounts().find((a) => a._id === account._id)?.iconImage).toBe('');
+  });
+
+  it('非法图片图标不会写进存储', () => {
+    const account = createAccount({
+      name: '宠物',
+      type: 'expense',
+      icon: '🐱',
+      iconImage: 'data:text/html;base64,PHNjcmlwdD4=',
+      color: '#8B7BE8',
+    });
+    expect(account.iconImage).toBe('');
+    expect(listAccounts().find((a) => a._id === account._id)?.iconImage).toBe('');
   });
 });

@@ -6,6 +6,8 @@ export interface Account {
   name: string;
   type: RecordType;
   icon: string;
+  /** 自定义图片图标（dataURL）。有值时优先于 icon 显示；为空则用 emoji/符号 */
+  iconImage?: string;
   color: string;
   sortOrder: number;
   builtIn: boolean;

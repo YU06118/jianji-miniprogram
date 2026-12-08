@@ -54,7 +54,10 @@
           bindtap="onEditRecord"
           bindlongpress="onDeleteRecord"
         >
-          <view class="home-record__icon">{{record.icon}}</view>
+          <view class="home-record__icon">
+            <image wx:if="{{record.iconImage}}" class="home-record__icon-img" src="{{record.iconImage}}" mode="aspectFill" />
+            <text wx:else>{{record.icon}}</text>
+          </view>
           <view class="home-record__body">
             <view class="home-record__name">{{record.name}}</view>
             <view wx:if="{{record.note}}" class="home-record__note">{{record.note}}</view>

@@ -10,7 +10,14 @@
           {{type === 'income' ? '+' : '−'}} ¥{{amountText}}
         </view>
         <view class="divider detail-card__divider" />
-        <view class="detail-row"><text class="detail-row__label">分类</text><text>{{accountIcon}} {{accountName}}</text></view>
+        <view class="detail-row">
+          <text class="detail-row__label">分类</text>
+          <view class="detail-row__value">
+            <image wx:if="{{accountIconImage}}" class="detail-row__icon" src="{{accountIconImage}}" mode="aspectFill" />
+            <text wx:else class="detail-row__emoji">{{accountIcon}}</text>
+            <text>{{accountName}}</text>
+          </view>
+        </view>
         <view class="detail-row"><text class="detail-row__label">日期</text><text>{{date}}</text></view>
         <view class="detail-row"><text class="detail-row__label">备注</text><text>{{note || '无'}}</text></view>
         <view wx:if="{{images.length}}" class="detail-images">

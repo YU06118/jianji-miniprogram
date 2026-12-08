@@ -1,5 +1,6 @@
 
 import { buildExportPayload, validateImport } from './import.service';
+import { sanitizeIconImage } from './category.service';
 import { migratePayload } from '../utils/migration';
 import { CURRENT_SCHEMA_VERSION } from '../utils/migration';
 import {
@@ -133,7 +134,12 @@ export function applyImport(result: ReturnType<typeof validateImport>): boolean 
     budgets: loadBudgets(),
   };
   try {
-    saveAccounts(result.accounts);
+    saveAccounts(
+      result.accounts.map((account) => ({
+        ...account,
+        iconImage: sanitizeIconImage(account.iconImage),
+      })),
+    );
     saveRecords(result.records);
     saveBudgets(result.budgets);
     return true;

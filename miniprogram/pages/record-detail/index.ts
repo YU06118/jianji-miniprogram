@@ -16,6 +16,7 @@ interface DetailData {
   amountText: string;
   accountName: string;
   accountIcon: string;
+  accountIconImage: string;
   date: string;
   note: string;
   images: string[];
@@ -32,6 +33,7 @@ Page({
     amountText: '0.00',
     accountName: '',
     accountIcon: '',
+    accountIconImage: '',
     date: '',
     note: '',
     images: [],
@@ -52,6 +54,7 @@ Page({
       amountText: formatYuan(record.amountInCents),
       accountName: account?.name ?? '未分类',
       accountIcon: account?.icon ?? '◉',
+      accountIconImage: account?.iconImage ?? '',
       date: record.date,
       note: record.note,
       images: record.images,

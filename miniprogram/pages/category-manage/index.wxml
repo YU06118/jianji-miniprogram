@@ -8,7 +8,10 @@
     </view>
 
     <glass-card padded wx:for="{{accounts}}" wx:key="_id" extClass="cat-item">
-      <view class="cat-item__icon">{{item.icon}}</view>
+      <view class="cat-item__icon">
+        <image wx:if="{{item.iconImage}}" class="cat-item__icon-img" src="{{item.iconImage}}" mode="aspectFill" />
+        <text wx:else>{{item.icon}}</text>
+      </view>
       <view class="cat-item__body">
         <view class="cat-item__name">{{item.name}}</view>
         <view class="cat-item__badge">{{item.builtIn ? '预设' : '自定义'}}</view>
@@ -35,11 +38,22 @@
         <text class="cat-form__label">图标</text>
         <input class="cat-form__input" value="{{formIcon}}" placeholder="一个 emoji 或符号" maxlength="4" bindinput="onIconInput" />
       </view>
-      <view class="cat-form__hint">自定义分类可编辑与删除；预设分类仅可改名。</view>
+      <view class="cat-form__row cat-form__row--image">
+        <text class="cat-form__label">自定义图片</text>
+        <view class="cat-form__image">
+          <image wx:if="{{formIconImage}}" class="cat-form__image-preview" src="{{formIconImage}}" mode="aspectFill" />
+          <view class="cat-form__image-btn" bindtap="onPickIconImage">{{formIconImage ? '换一张' : '从相册选图'}}</view>
+          <view wx:if="{{formIconImage}}" class="cat-form__image-btn cat-form__image-btn--ghost" bindtap="onClearIconImage">用回 emoji</view>
+        </view>
+      </view>
+      <view class="cat-form__hint">预设分类不可删除，其余可编辑。图片会缩成 128px 保存在本机，并随备份/云同步保存；设置后优先显示图片，emoji 作为兜底。</view>
     </glass-card>
     <view class="cat-form__actions">
       <glass-button variant="primary" block bind:tapbutton="onSave">保存</glass-button>
       <glass-button variant="secondary" block bind:tapbutton="closeDialog">取消</glass-button>
     </view>
   </glass-sheet>
+
+  <!-- 只用于把选中的图片压成 128px 图标，不参与布局 -->
+  <canvas type="2d" id="iconCanvas" class="icon-canvas" />
 </view>

@@ -20,12 +20,23 @@ export const PRESET_ACCOUNTS: ReadonlyArray<{
   { name: '理财', type: 'income', icon: '📈', color: TOKEN_INCOME },
 ];
 
+/** 自定义分类图片图标的大小上限（dataURL 字符数，约 90KB 原图，足够 128px 图标） */
+export const MAX_ICON_IMAGE_LENGTH = 120000;
+
+/** 图片图标只接受 png/jpeg 的 base64 dataURL，其余一律当作没有图片 */
+export function sanitizeIconImage(value: unknown): string {
+  const raw = typeof value === 'string' ? value : '';
+  if (raw.length > MAX_ICON_IMAGE_LENGTH) return '';
+  return /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(raw) ? raw : '';
+}
+
 export function buildPresetAccounts(now: string = new Date().toISOString()): Account[] {
   return PRESET_ACCOUNTS.map((preset, index) => ({
     _id: `preset-${index}`,
     name: preset.name,
     type: preset.type,
     icon: preset.icon,
+    iconImage: '',
     color: preset.color,
     sortOrder: index,
     builtIn: true,
@@ -56,6 +67,7 @@ export function createAccount(input: {
   name: string;
   type: RecordType;
   icon: string;
+  iconImage?: string;
   color: string;
 }): Account {
   const all = readAllAccounts(); // 基于全量写入，保留既有墓碑
@@ -66,6 +78,7 @@ export function createAccount(input: {
     name: input.name.trim(),
     type: input.type,
     icon: input.icon || 'circle',
+    iconImage: sanitizeIconImage(input.iconImage),
     color: input.color || TOKEN_ACCENT,
     sortOrder: activeCount,
     builtIn: false,
@@ -78,11 +91,16 @@ export function createAccount(input: {
 }
 
 /** 编辑分类名称/图标（预设可改名，但不可删除） */
-export function updateAccount(id: string, patch: Partial<Pick<Account, 'name' | 'icon' | 'color'>>): void {
+export function updateAccount(
+  id: string,
+  patch: Partial<Pick<Account, 'name' | 'icon' | 'iconImage' | 'color'>>,
+): void {
   const all = readAllAccounts();
   const idx = all.findIndex((a) => a._id === id);
   if (idx < 0 || all[idx].isDeleted) return; // 墓碑不可编辑
-  all[idx] = { ...all[idx], ...patch, updatedAt: new Date().toISOString() };
+  const next = { ...all[idx], ...patch, updatedAt: new Date().toISOString() };
+  if ('iconImage' in patch) next.iconImage = sanitizeIconImage(patch.iconImage);
+  all[idx] = next;
   saveAccounts(all);
 }
 

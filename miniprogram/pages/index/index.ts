@@ -12,6 +12,7 @@ import { showSuccessToast } from '../../utils/logger';
 interface ViewRecord {
   _id: string;
   icon: string;
+  iconImage: string;
   name: string;
   note: string;
   type: 'income' | 'expense';
@@ -95,6 +96,7 @@ Page({
         return {
           _id: r._id,
           icon: account?.icon ?? '◉',
+          iconImage: account?.iconImage ?? '',
           name: account?.name ?? '未分类',
           note: r.note,
           type: r.type,

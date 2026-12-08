@@ -9,6 +9,7 @@ import { formatYuan } from '../../utils/money';
 interface ResultItem {
   id: string;
   icon: string;
+  iconImage: string;
   name: string;
   note: string;
   date: string;
@@ -63,6 +64,7 @@ Page({
       return {
         id: r._id,
         icon: acc?.icon ?? '◉',
+        iconImage: acc?.iconImage ?? '',
         name: acc?.name ?? '未分类',
         note: r.note,
         date: r.date,

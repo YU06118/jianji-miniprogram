@@ -35,6 +35,25 @@
   flex-shrink: 0;
 }
 
+.detail-row__value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.detail-row__icon {
+  width: var(--sp-5);
+  height: var(--sp-5);
+  border-radius: var(--radius-input);
+  flex-shrink: 0;
+}
+
+.detail-row__emoji {
+  flex-shrink: 0;
+}
+
 .detail-images {
   display: flex;
   flex-wrap: wrap;

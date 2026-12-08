@@ -27,7 +27,10 @@
     <view wx:if="{{searched && results.length === 0}}" class="search-empty">没有匹配的记录</view>
 
     <view wx:for="{{results}}" wx:key="id" class="search-result" data-id="{{item.id}}" bindtap="onOpenDetail">
-      <view class="search-result__icon">{{item.icon}}</view>
+      <view class="search-result__icon">
+        <image wx:if="{{item.iconImage}}" class="search-result__icon-img" src="{{item.iconImage}}" mode="aspectFill" />
+        <text wx:else>{{item.icon}}</text>
+      </view>
       <view class="search-result__body">
         <view class="search-result__name">{{item.name}} · {{item.date}}</view>
         <view wx:if="{{item.note}}" class="search-result__note">{{item.note}}</view>

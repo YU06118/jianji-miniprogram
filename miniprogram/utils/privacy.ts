@@ -12,7 +12,7 @@ export function ensurePrivacyForMedia(): Promise<boolean> {
   if (!canUsePrivacyApi()) {
     wx.showModal({
       title: '需要你的同意',
-      content: '添加凭证需使用相册/摄像头。请先阅读并同意《隐私指引》后，升级微信至最新版本再试。',
+      content: '选择图片需使用相册/摄像头。请先阅读并同意《隐私指引》后，升级微信至最新版本再试。',
       confirmText: '查看隐私指引',
       cancelText: '暂不',
       success: (res) => {
