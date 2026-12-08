@@ -483,6 +483,26 @@ ok('跨月改到已满月份：整体拒绝且原记录留在原月',
   store.lastError() && store.lastError().code === 'month_full',
   store.lastError() && store.lastError().msg)
 
+console.log('\n=== 16. 首页最近记录跨月（D8） ===')
+store.clearAll()
+const nov = '2025-11'
+store.saveRecords(nov, [
+  { id: 'n1', type: 'expense', amount: 11, cat: 'food', note: '上月一', date: '2025-11-10', ts: new Date('2025-11-10T08:00:00').getTime() },
+  { id: 'n2', type: 'expense', amount: 12, cat: 'food', note: '上月二', date: '2025-11-20', ts: new Date('2025-11-20T08:00:00').getTime() }
+])
+const dec = store.addRecord({ amount: 13, cat: 'food', note: '本月一', date: '2025-12-01' })
+const rec = store.getRecentRecords(8)
+ok('本月只有 1 笔时补上上月记录', rec.length === 3, '实际 ' + rec.length + ' 笔')
+ok('跨月合并后仍按时间倒序', rec[0].id === dec.id && rec[1].id === 'n2' && rec[2].id === 'n1')
+ok('每条记录带正确月份', rec[0].ym === '2025-12' && rec[1].ym === nov && rec[2].ym === nov,
+  rec.map(r => r.ym).join(','))
+ok('数量上限生效', store.getRecentRecords(2).length === 2)
+
+store.saveRecords('2025-12', [])
+const recEmpty = store.getRecentRecords(8)
+ok('新月份当月为空时，首页仍有上月记录可显示',
+  recEmpty.length === 2 && recEmpty.every(r => r.ym === nov), recEmpty.length + ' 笔')
+
 console.log('\n' + '='.repeat(46))
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项')
 console.log('='.repeat(46) + '\n')

@@ -430,6 +430,28 @@ function getAllRecords(monthsLimit) {
   return out
 }
 
+/**
+ * 最近 N 笔（跨月，按时间倒序），每条带 ym 标明所属月份。
+ * 首页「最近记录」不能只读当月：每月 1 号当月还是空的，列表会突然变空白。
+ */
+function getRecentRecords(limit) {
+  const max = Math.max(1, Number(limit) || 8)
+  const keys = getMonthKeys()
+  const out = []
+  for (let i = 0; i < keys.length && out.length < max; i++) {
+    const list = getRecords(keys[i])
+    for (let j = 0; j < list.length && out.length < max; j++) {
+      const r = list[j]
+      if (!r) continue
+      const item = Object.assign({}, r)
+      item.ym = keys[i]
+      out.push(item)
+    }
+  }
+  out.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0) })
+  return out.slice(0, max)
+}
+
 /* ---------------- 设置 ---------------- */
 
 function getSettings() {
@@ -1040,6 +1062,7 @@ module.exports = {
   deleteRecord,
   updateRecord,
   getAllRecords,
+  getRecentRecords,
   // 设置
   getSettings,
   saveSettings,

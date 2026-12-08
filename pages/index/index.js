@@ -83,12 +83,12 @@ Page({
       }
     })
 
-    // 最近记录
-    const recent = records.slice(0, 8).map(function (r) {
+    // 最近记录：跨月读取，避免每月 1 号当月为空时列表整块消失
+    const recent = store.getRecentRecords(8).map(function (r) {
       const c = C.getCat(r.cat)
       return {
         id: r.id,
-        ym: ym,
+        ym: r.ym,
         type: r.type,
         cat: r.cat,
         catName: c.name,
