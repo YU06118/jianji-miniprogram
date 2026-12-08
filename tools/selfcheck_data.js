@@ -327,6 +327,41 @@ ok('切主题后图表色随之改变', (() => {
 })())
 store.setTheme('pink')
 
+console.log('\n=== 11. 跨月编辑迁移（D3） ===')
+ok('改日期到上月：旧月不再有、新月有', (() => {
+  const r = store.addRecord({ type: 'expense', amount: 66, cat: 'food', date: '2024-03-10' })
+  store.updateRecord('2024-03', r.id, { date: '2024-02-10' })
+  return !store.getRecords('2024-03').some(function (x) { return x.id === r.id }) &&
+    store.getRecords('2024-02').some(function (x) { return x.id === r.id })
+})())
+ok('跨月后两个月汇总都正确', (() => {
+  return near(store.summary('2024-03').expense, 0) && near(store.summary('2024-02').expense, 66)
+})())
+ok('跨年编辑（2024-01 → 2023-12）正确', (() => {
+  const r = store.addRecord({ type: 'expense', amount: 12, cat: 'food', date: '2024-01-05' })
+  store.updateRecord('2024-01', r.id, { date: '2023-12-31' })
+  return store.getRecords('2023-12').some(function (x) { return x.id === r.id }) &&
+    !store.getRecords('2024-01').some(function (x) { return x.id === r.id })
+})())
+ok('迁入已满月份被拒绝，且旧记录一笔不丢', (() => {
+  const full = []
+  for (let i = 0; i < S.LIMITS.RECORDS_PER_MONTH; i++) {
+    full.push({ id: 'cap' + i, type: 'expense', amount: 1, cat: 'other', note: '', date: '2024-06-15', ts: 1 + i })
+  }
+  store.saveRecords('2024-06', full)
+  const r = store.addRecord({ type: 'expense', amount: 5, cat: 'food', date: '2024-05-01' })
+  store.updateRecord('2024-05', r.id, { date: '2024-06-01' })
+  return store.getRecords('2024-05').some(function (x) { return x.id === r.id }) &&
+    store.getRecords('2024-06').length === S.LIMITS.RECORDS_PER_MONTH &&
+    store.lastWriteOk() === false
+})())
+ok('同月编辑不受迁移逻辑影响', (() => {
+  const r = store.addRecord({ type: 'expense', amount: 30, cat: 'food', date: '2024-04-03' })
+  store.updateRecord('2024-04', r.id, { amount: 45, note: '同月改' })
+  const after = store.getRecords('2024-04').filter(function (x) { return x.id === r.id })[0]
+  return after && near(after.amount, 45) && after.note === '同月改' && store.lastWriteOk() === true
+})())
+
 console.log('\n' + '='.repeat(46))
 console.log('通过 ' + pass + ' 项，失败 ' + fail + ' 项')
 console.log('='.repeat(46) + '\n')

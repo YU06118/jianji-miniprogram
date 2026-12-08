@@ -73,6 +73,11 @@ function writeOrWarn(key, val) {
   return ok
 }
 
+/** 失败但已回滚：只标记结果，不再重复触发全局失败弹窗（调用方另有提示） */
+function markFailedAfterRollback() {
+  _lastCriticalOk = false
+}
+
 function uid(prefix) {
   return (prefix || 'r') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 }
@@ -265,28 +270,71 @@ function deleteRecord(ym, id) {
   return list
 }
 
-/** 修改一笔：只允许改这 4 个字段，id / ts 不接受外部覆盖 */
+/**
+ * 修改一笔：只允许改这 4 个字段，id / ts 不接受外部覆盖。
+ * 日期改到别的月份时，记录要跟着迁移到对应月分片，否则会出现
+ * 「记录日期是 11 月、却统计在 12 月」的错月问题。
+ * 迁移按「先删旧月 → 再写新月」执行，任一步失败都回滚：
+ * 宁可这次修改不生效，也不能把账弄丢。
+ */
 function updateRecord(ym, id, patch) {
   if (!S.isMonthKey(ym)) return getRecords(ym)
   const p = patch && typeof patch === 'object' ? patch : {}
-  const list = getRecords(ym).map(function (r) {
+  const list = getRecords(ym)
+  let merged = null
+  const next = list.map(function (r) {
     if (r.id !== id) return r
     const type = S.cleanType(p.type === undefined ? r.type : p.type)
     const newDate = S.cleanDate(p.date)
     const date = newDate || r.date
-    const merged = {
+    // 改了日期就按新日期重算 ts，否则换月后会在新月里排到错误位置
+    const dateChanged = !!newDate && newDate !== r.date
+    const tsInput = p.ts === undefined ? (dateChanged ? undefined : r.ts) : p.ts
+    merged = {
       id: r.id,
       type: type,
       amount: S.cleanAmount(p.amount === undefined ? r.amount : p.amount),
       cat: S.cleanCat(p.cat === undefined ? r.cat : p.cat, type),
       note: S.cleanText(p.note === undefined ? r.note : p.note, S.LIMITS.NOTE),
       date: date,
-      ts: S.cleanTs(p.ts === undefined ? r.ts : p.ts, date)
+      ts: S.cleanTs(tsInput, date)
     }
     return merged
   })
-  saveRecords(ym, list)
-  return list
+
+  if (!merged) return list
+
+  const newYm = D.toMonthKey(merged.date)
+  if (newYm === ym) {
+    saveRecords(ym, next)
+    return next
+  }
+
+  /* ---------- 跨月迁移 ---------- */
+  // 1) 从旧月摘掉这条
+  const rest = next.filter(function (r) { return r.id !== id })
+  saveRecords(ym, rest)
+  if (!lastWriteOk()) return list          // 旧月都没写成功，等于没改
+
+  // 2) 写进新月；目标月已满时整体拒绝，避免挤掉该月已有的记录
+  const targetList = getRecords(newYm).concat([merged]).sort(function (a, b) {
+    return (b.ts || 0) - (a.ts || 0)
+  })
+  if (getRecords(newYm).length >= S.LIMITS.RECORDS_PER_MONTH) {
+    // 撤销删除，本次修改不生效，但一笔都不少
+    saveRecords(ym, list)
+    markFailedAfterRollback()
+    return list
+  }
+
+  saveRecords(newYm, targetList)
+  if (!lastWriteOk()) {
+    // 3) 新月写失败 → 把记录放回旧月，保证一笔都不少
+    saveRecords(ym, list)
+    markFailedAfterRollback()
+    return list
+  }
+  return getRecords(ym)
 }
 
 /** 合并读取多个月份的记录（默认最近 3 个月），用于标签学习与导出 */
