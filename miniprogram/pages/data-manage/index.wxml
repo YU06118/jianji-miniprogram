@@ -26,9 +26,9 @@
       </glass-card>
 
       <glass-card padded>
-        <view class="dm-action__title">导入微信账单</view>
-        <view class="dm-action__risk">先把 csv 发到文件传输助手</view>
-        <glass-button variant="primary" block bind:tapbutton="onImportWechat">选文件</glass-button>
+        <view class="dm-action__title">导入账单</view>
+        <view class="dm-action__risk">微信 / 支付宝 · 先把 csv 发到文件传输助手</view>
+        <glass-button variant="primary" block bind:tapbutton="onImportBill">选文件</glass-button>
         <textarea
           class="dm-paste"
           placeholder="或粘贴账单内容"

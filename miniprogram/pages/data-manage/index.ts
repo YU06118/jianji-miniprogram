@@ -20,6 +20,20 @@ import {
   bucketKey,
 } from '../../services/wechat-import.service';
 import type { PreviewResult, Candidate } from '../../services/wechat-import.service';
+import {
+  HEADER_HIT_MIN,
+  WECHAT_HEADER_TOKENS,
+  normalizeHeader,
+} from '../../services/wechat-import.service';
+import {
+  PENDING_FORMAT_COPY,
+  UNKNOWN_BILL_COPY,
+  UNSUPPORTED_PDF_COPY,
+  buildAlipayPreview,
+  decodeBytes,
+  matchAlipayHeader,
+  scanCsv,
+} from '../../services/import';
 import { readAllRecords, readAllAccounts, loadBudgets, saveRecords } from '../../utils/storage';
 import { createId } from '../../utils/id';
 import { getThemeBootstrap } from '../../utils/nav';
@@ -29,6 +43,8 @@ import { showErrorToast, showSuccessToast, reportError } from '../../utils/logge
 let isImporting = false;
 
 type ImportedRecord = BillRecord & {
+  /** 通用导入单号；wechatTxnId 为历史字段，保留以兼容已导入数据 */
+  importTxnId?: string;
   wechatTxnId?: string;
   originalCents?: number;
 };
@@ -44,7 +60,8 @@ function buildDedupeBases(records: readonly BillRecord[]): ImportBases {
   for (const record of records) {
     if (record.isDeleted) continue;
     const extra = record as ImportedRecord;
-    if (extra.wechatTxnId) txnIds.add(extra.wechatTxnId);
+    const txnId = extra.importTxnId ?? extra.wechatTxnId;
+    if (txnId) txnIds.add(txnId);
     const key = bucketKey({
       date: record.date,
       amountCentsOriginal: extra.originalCents ?? record.amountInCents,
@@ -62,97 +79,42 @@ function formatCents(cents: number): string {
   return `${sign}${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
 }
 
-/** 文件扩展名分流（§2.1）：xlsx/zip/其他扩展名分别拒绝，不尝试解压或解析 */
-function classifyExtension(fileName: string): ErrorCode | null {
-  const ext = fileName.toLowerCase().split('.').pop() ?? '';
-  if (ext === 'xlsx' || ext === 'xls') return ErrorCode.UNSUPPORTED_XLSX;
-  if (ext === 'zip') return ErrorCode.UNSUPPORTED_ZIP;
-  if (ext !== 'csv') return ErrorCode.UNSUPPORTED_FILE_TYPE;
-  return null;
-}
+const WECHAT_TOKEN_SET = new Set(WECHAT_HEADER_TOKENS.map((token) => normalizeHeader(token)));
 
-/**
- * UTF-8 解码器（纯字符串路径，不依赖 TextDecoder）。
- * U9 仅在开发者工具验证 TextDecoder('gbk') 可用，小程序逻辑层未核实，故自实现避免隐式降级。
- * 非法字节序列返回 U+FFFD，由后续「≥3 列命中」隐式判为 ENCODING_UNSUPPORTED。
- */
-function decodeUtf8(bytes: Uint8Array): string {
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    const b = bytes[i];
-    if (b < 0x80) {
-      out += String.fromCharCode(b);
-    } else if (b >= 0xc2 && b <= 0xdf && i + 1 < bytes.length) {
-      const b1 = bytes[i + 1];
-      if ((b1 & 0xc0) === 0x80) {
-        out += String.fromCharCode(((b & 0x1f) << 6) | (b1 & 0x3f));
-        i += 1;
-        continue;
-      }
-      out += '\uFFFD';
-    } else if (b >= 0xe0 && b <= 0xef && i + 2 < bytes.length) {
-      const b1 = bytes[i + 1];
-      const b2 = bytes[i + 2];
-      if ((b1 & 0xc0) === 0x80 && (b2 & 0xc0) === 0x80) {
-        out += String.fromCharCode(((b & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f));
-        i += 2;
-        continue;
-      }
-      out += '\uFFFD';
-    } else if (b >= 0xf0 && b <= 0xf4 && i + 3 < bytes.length) {
-      const b1 = bytes[i + 1];
-      const b2 = bytes[i + 2];
-      const b3 = bytes[i + 3];
-      if ((b1 & 0xc0) === 0x80 && (b2 & 0xc0) === 0x80 && (b3 & 0xc0) === 0x80) {
-        const cp = ((b & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f);
-        if (cp <= 0x10ffff) {
-          const hi = cp - 0x10000;
-          out += String.fromCharCode(0xd800 + Math.floor(hi / 0x400), 0xdc00 + (hi % 0x400));
-          i += 3;
-          continue;
-        }
-      }
-      out += '\uFFFD';
-    } else {
-      out += '\uFFFD';
-    }
+/** 仅用于区分「不是账单」与「不是微信账单」，不参与解析 */
+function matchWechatHeader(row: readonly string[]): boolean {
+  let hits = 0;
+  for (const field of row) {
+    if (WECHAT_TOKEN_SET.has(normalizeHeader(field))) hits += 1;
   }
-  return out;
+  return hits >= HEADER_HIT_MIN;
 }
 
-/** 不传 encoding 读 ArrayBuffer，剥一次 UTF-8 BOM，按 UTF-8 解码（§2.3） */
-function readCsvText(filePath: string): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
+/** 读原始字节，编码判定交给解码层（UTF-8 / GBK 自动识别） */
+function readBillBytes(filePath: string): Promise<Uint8Array> {
+  return new Promise<Uint8Array>((resolve, reject) => {
     wx.getFileSystemManager().readFile({
       filePath,
-      success: (res) => {
-        try {
-          const bytes = new Uint8Array(res.data as ArrayBuffer);
-          const offset = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
-          resolve(decodeUtf8(bytes.subarray(offset)));
-        } catch (error) {
-          reject(error);
-        }
-      },
+      success: (res) => resolve(new Uint8Array(res.data as ArrayBuffer)),
       fail: (err) => reject(err),
     });
   });
 }
 
-/** 选择 csv 聊天文件；cancel 静默返回 null（§2.2） */
-function chooseCsvFile(): Promise<{ path: string; name: string } | null> {
+/** 选账单文件：csv / txt 可直接解析，xlsx / zip / pdf 给出明确的下一步指引 */
+function chooseBillFile(): Promise<{ path: string; name: string } | null> {
   return new Promise((resolve) => {
     wx.chooseMessageFile({
       count: 1,
       type: 'file',
-      extension: ['csv'],
+      extension: ['csv', 'txt', 'xlsx', 'xls', 'zip', 'pdf'],
       success: (res) => {
         const file = res.tempFiles[0];
         resolve(file ? { path: file.path, name: file.name } : null);
       },
       fail: (err) => {
         const msg = typeof err?.errMsg === 'string' ? err.errMsg : '';
-        if (!msg.toLowerCase().includes('cancel')) reportError('chooseCsvFile', err);
+        if (!msg.toLowerCase().includes('cancel')) reportError('chooseBillFile', err);
         resolve(null);
       },
     });
@@ -286,25 +248,7 @@ Page({
     }
   },
 
-  // ===== 微信账单：合并语义 =====
-
-  /** 从聊天文件选 csv → 分流 → 解析 → 预览（零写入） */
-  async onImportWechat(): Promise<void> {
-    if (isImporting) return;
-    const picked = await chooseCsvFile();
-    if (!picked) return;
-    const bad = classifyExtension(picked.name);
-    if (bad) {
-      showErrorToast(FAILURE_COPY[bad]);
-      return;
-    }
-    try {
-      const text = await readCsvText(picked.path);
-      this.showPreview(text, false);
-    } catch (error) {
-      reportError('readCsvText', error, FAILURE_COPY[ErrorCode.PARSE_ABORTED]);
-    }
-  },
+  // ===== 微信 / 支付宝账单：合并语义 =====
 
   /** 粘贴兜底：textarea 是主路径，剪贴板仅一键填入 */
   onPasteInput(event: { detail: { value: string } }): void {
@@ -331,17 +275,11 @@ Page({
     this.showPreview(text, true);
   },
 
-  showPreview(text: string, fromPaste: boolean): void {
-    const bases = buildDedupeBases(readAllRecords());
-    const preview = buildPreview({
-      text,
-      existingTxnIds: bases.txnIds,
-      existingBuckets: bases.buckets,
-      fromPaste,
-    });
+  /** 统一预览入口：错误码转提示，0 新增转提示，否则弹预览层 */
+  presentPreview(preview: PreviewResult, title: string): void {
     if (!preview.ok) {
       const code = preview.code ?? ErrorCode.HEADER_UNRECOGNIZED;
-      if (fromPaste && code === ErrorCode.HEADER_UNRECOGNIZED) {
+      if (preview.fromPaste && code === ErrorCode.HEADER_UNRECOGNIZED) {
         showErrorToast(FAILURE_COPY[ErrorCode.CONTENT_INCOMPLETE]);
       } else {
         showErrorToast(FAILURE_COPY[code]);
@@ -355,9 +293,78 @@ Page({
     this.setData({
       mergeShow: true,
       preview,
-      previewTitle: preview.monthRange ? `微信账单 ${preview.monthRange}` : '微信账单',
+      previewTitle: title,
       expanded: false,
     });
+  },
+
+  showPreview(text: string, fromPaste: boolean): void {
+    const bases = buildDedupeBases(readAllRecords());
+    const preview = buildPreview({
+      text,
+      existingTxnIds: bases.txnIds,
+      existingBuckets: bases.buckets,
+      fromPaste,
+    });
+    this.presentPreview(
+      preview,
+      preview.monthRange ? `微信账单 ${preview.monthRange}` : '微信账单',
+    );
+  },
+
+  /**
+   * 通用账单导入：CSV / 文本 → 自动判编码 → 自动判来源。
+   * 先认支付宝（支付宝表头无「交易单号」，不会误判微信），再落回微信。
+   */
+  async onImportBill(): Promise<void> {
+    if (isImporting) return;
+    const picked = await chooseBillFile();
+    if (!picked) return;
+
+    const ext = picked.name.toLowerCase().split('.').pop() ?? '';
+    if (ext === 'pdf') {
+      showErrorToast(UNSUPPORTED_PDF_COPY);
+      return;
+    }
+    if (ext === 'xlsx' || ext === 'xls' || ext === 'zip') {
+      showErrorToast(PENDING_FORMAT_COPY);
+      return;
+    }
+    if (ext !== 'csv' && ext !== 'txt') {
+      showErrorToast(FAILURE_COPY[ErrorCode.UNSUPPORTED_FILE_TYPE]);
+      return;
+    }
+
+    let text: string;
+    try {
+      text = decodeBytes(await readBillBytes(picked.path)).text;
+    } catch (error) {
+      reportError('readBillBytes', error, FAILURE_COPY[ErrorCode.PARSE_ABORTED]);
+      return;
+    }
+
+    const alipay = scanCsv(text, matchAlipayHeader, picked.name);
+    if (alipay.table) {
+      const bases = buildDedupeBases(readAllRecords());
+      const preview = buildAlipayPreview({
+        table: alipay.table,
+        malformed: alipay.malformed,
+        declaredLines: [...alipay.preamble, ...alipay.tail],
+        existingTxnIds: bases.txnIds,
+        existingBuckets: bases.buckets,
+      });
+      this.presentPreview(
+        preview,
+        preview.monthRange ? `支付宝账单 ${preview.monthRange}` : '支付宝账单',
+      );
+      return;
+    }
+
+    if (!scanCsv(text, matchWechatHeader, picked.name).table) {
+      showErrorToast(UNKNOWN_BILL_COPY);
+      return;
+    }
+    this.showPreview(text, false);
   },
 
   onToggleExpand(): void {
@@ -392,7 +399,7 @@ Page({
         createdAtMs: nowMs,
         updatedAtMs: nowMs,
         originalCents: candidate.amountCentsOriginal,
-        ...(candidate.txnId ? { wechatTxnId: candidate.txnId } : {}),
+        ...(candidate.txnId ? { importTxnId: candidate.txnId } : {}),
       });
       const candidates = preview.rows as readonly Candidate[];
       const result = applyWechatImport({
