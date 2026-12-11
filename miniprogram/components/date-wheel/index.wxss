@@ -71,6 +71,7 @@
   padding: var(--sp-3) var(--page-gutter) var(--sp-5);
 }
 
+/* 行高 36px、可视 5 行、上下各 2 个 pad，必须与 utils/wheel-geometry.ts 的常量保持一致 */
 .date-wheel__col {
   flex: 1;
   height: calc((var(--sp-7) + var(--sp-1)) * 5);

@@ -1,26 +1,41 @@
-
 import type { DateParts } from '../../utils/date';
 import { clampSelectableDate, daysInMonth, isValidDate, todayISO8 } from '../../utils/date';
+import { wheelIndexForTop, wheelTopForIndex } from '../../utils/wheel-geometry';
 
-const ITEM_H = 36;
-const PAD_COUNT = 2;
 const SETTLE_DEBOUNCE_MS = 160;
 const MIN_YEAR = 2015;
 const MOUNT_DELAY_MS = 50;
+const REBOUND_NUDGE_PX = 1;
 
 type ColName = 'year' | 'month' | 'day';
+
+interface WheelData {
+  visible: boolean;
+  years: number[];
+  months: number[];
+  days: number[];
+  selYear: number;
+  selMonth: number;
+  selDay: number;
+  yearTop: number;
+  monthTop: number;
+  dayTop: number;
+}
 
 interface DateWheelInstance {
   _max: DateParts;
   _scrollTop: Record<ColName, number>;
   _settleTimers: Record<ColName, ReturnType<typeof setTimeout> | undefined>;
   _mountTimer: ReturnType<typeof setTimeout> | undefined;
-  _pendingTop: { year: number; month: number; day: number };
-  _suppressDayRebuild: boolean;
-  setData(data: Partial<{ visible: boolean; years: number[]; months: number[]; days: number[]; selYear: number; selMonth: number; selDay: number; yearTop: number; monthTop: number; dayTop: number }>): void;
+  _reboundTimer: ReturnType<typeof setTimeout> | undefined;
+  _pendingTop: Record<ColName, number>;
+  _startYear: number;
+  _mounted: boolean;
+  setData(data: Partial<WheelData>): void;
   clearSettle(col: ColName): void;
   buildYearList(): number[];
   buildDays(year: number, month: number): number[];
+  topPatch(col: ColName, value: number): Partial<WheelData>;
 }
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -47,6 +62,19 @@ Component({
     dayTop: 0,
   },
 
+  observers: {
+    value(): void {
+      const s = ext(this);
+      if (!s._mounted) return;
+      this.initFromValue();
+      this.setData({
+        yearTop: s._pendingTop.year,
+        monthTop: s._pendingTop.month,
+        dayTop: s._pendingTop.day,
+      });
+    },
+  },
+
   lifetimes: {
     created(): void {
       const s = ext(this);
@@ -59,16 +87,18 @@ Component({
       s._scrollTop = { year: 0, month: 0, day: 0 };
       s._settleTimers = { year: undefined, month: undefined, day: undefined };
       s._mountTimer = undefined;
+      s._reboundTimer = undefined;
       s._pendingTop = { year: 0, month: 0, day: 0 };
-      s._suppressDayRebuild = false;
+      s._startYear = MIN_YEAR;
+      s._mounted = false;
     },
     attached(): void {
       const s = ext(this);
-      s.setData({ years: s.buildYearList() });
       this.initFromValue();
+      s._mounted = true;
       s._mountTimer = setTimeout(() => {
         s._mountTimer = undefined;
-        s.setData({
+        this.setData({
           visible: true,
           yearTop: s._pendingTop.year,
           monthTop: s._pendingTop.month,
@@ -78,9 +108,14 @@ Component({
     },
     detached(): void {
       const s = ext(this);
+      s._mounted = false;
       if (s._mountTimer !== undefined) {
         clearTimeout(s._mountTimer);
         s._mountTimer = undefined;
+      }
+      if (s._reboundTimer !== undefined) {
+        clearTimeout(s._reboundTimer);
+        s._reboundTimer = undefined;
       }
       (['year', 'month', 'day'] as ColName[]).forEach((col) => ext(this).clearSettle(col));
     },
@@ -88,8 +123,9 @@ Component({
 
   methods: {
     buildYearList(): number[] {
+      const s = ext(this);
       const years: number[] = [];
-      for (let y = MIN_YEAR; y <= ext(this)._max.year; y += 1) years.push(y);
+      for (let y = s._startYear; y <= s._max.year; y += 1) years.push(y);
       return years;
     },
 
@@ -109,43 +145,47 @@ Component({
       }
     },
 
+    topPatch(col: ColName, value: number): Partial<WheelData> {
+      if (col === 'year') return { yearTop: value };
+      if (col === 'month') return { monthTop: value };
+      return { dayTop: value };
+    },
+
     initFromValue(): void {
       const s = ext(this);
       const max = s._max;
       const raw = this.properties.value;
-      let y: number;
-      let m: number;
-      let d: number;
+      let y = max.year;
+      let m = max.month;
+      let d = max.day;
       if (typeof raw === 'string' && isValidDate(raw)) {
         y = Number(raw.slice(0, 4));
         m = Number(raw.slice(5, 7));
         d = Number(raw.slice(8, 10));
-      } else {
-        y = max.year;
-        m = max.month;
-        d = max.day;
       }
-      const clamped = clampSelectableDate(y, m, d, MIN_YEAR, max);
-      y = clamped.year;
-      m = clamped.month;
-      d = clamped.day;
-      const days = this.buildDays(y, m);
-      s._suppressDayRebuild = true;
+      s._startYear = Math.min(MIN_YEAR, y);
+      const years = this.buildYearList();
+      const clamped = clampSelectableDate(y, m, d, s._startYear, max);
+      const days = this.buildDays(clamped.year, clamped.month);
       s.setData({
+        years,
         days,
-        selYear: y,
-        selMonth: m,
-        selDay: d,
+        selYear: clamped.year,
+        selMonth: clamped.month,
+        selDay: clamped.day,
       });
-      s._suppressDayRebuild = false;
+      s._scrollTop = { year: 0, month: 0, day: 0 };
       s._pendingTop = {
-        year: (y - MIN_YEAR + PAD_COUNT) * ITEM_H,
-        month: (m - 1 + PAD_COUNT) * ITEM_H,
-        day: (d - 1 + PAD_COUNT) * ITEM_H,
+        year: wheelTopForIndex(clamped.year - s._startYear, years.length),
+        month: wheelTopForIndex(clamped.month - 1, 12),
+        day: wheelTopForIndex(clamped.day - 1, days.length),
       };
     },
 
-    onColScroll(event: { currentTarget: { dataset: { col: string } }; detail: { scrollTop: number } }): void {
+    onColScroll(event: {
+      currentTarget: { dataset: { col: string } };
+      detail: { scrollTop: number };
+    }): void {
       const s = ext(this);
       const col = event.currentTarget.dataset.col;
       if (col !== 'year' && col !== 'month' && col !== 'day') return;
@@ -160,54 +200,66 @@ Component({
     settle(col: ColName): void {
       const s = ext(this);
       const d = this.data;
-      const index = Math.max(0, Math.round(s._scrollTop[col] / ITEM_H) - PAD_COUNT);
+      const count =
+        col === 'year' ? d.years.length : col === 'month' ? d.months.length : d.days.length;
+      const index = wheelIndexForTop(s._scrollTop[col], count);
+
       let selYear = d.selYear;
       let selMonth = d.selMonth;
       let selDay = d.selDay;
       let days = d.days;
-      const patch: { days?: number[]; selYear?: number; selMonth?: number; selDay?: number; yearTop?: number; monthTop?: number; dayTop?: number } = {};
 
       if (col === 'year') {
-        selYear = d.years[Math.min(index, d.years.length - 1)];
+        selYear = d.years[index] ?? d.selYear;
       } else if (col === 'month') {
-        selMonth = Math.min(12, Math.max(1, index + 1));
+        selMonth = index + 1;
       } else {
-        selDay = Math.min(d.days.length, Math.max(1, index + 1));
+        selDay = index + 1;
       }
 
-      const clamped = clampSelectableDate(selYear, selMonth, selDay, MIN_YEAR, s._max);
+      const clamped = clampSelectableDate(selYear, selMonth, selDay, s._startYear, s._max);
       selYear = clamped.year;
       selMonth = clamped.month;
       selDay = clamped.day;
-      patch.selYear = selYear;
-      patch.selMonth = selMonth;
-      patch.selDay = selDay;
 
-      if (!s._suppressDayRebuild && (col === 'year' || col === 'month')) {
+      if (col !== 'day') {
         const rebuilt = this.buildDays(selYear, selMonth);
         if (rebuilt.length !== days.length) {
           days = rebuilt;
-          patch.days = rebuilt;
         }
         if (selDay > days.length) {
           selDay = days.length;
-          patch.selDay = selDay;
         }
       }
 
-      const yearTop = (d.years.indexOf(selYear) + PAD_COUNT) * ITEM_H;
-      const monthTop = (selMonth - 1 + PAD_COUNT) * ITEM_H;
-      const dayTop = (selDay - 1 + PAD_COUNT) * ITEM_H;
-      if (col === 'year') patch.yearTop = yearTop;
-      if (col === 'month') patch.monthTop = monthTop;
-      patch.dayTop = dayTop;
+      const tops: Record<ColName, number> = {
+        year: wheelTopForIndex(selYear - s._startYear, d.years.length),
+        month: wheelTopForIndex(selMonth - 1, d.months.length),
+        day: wheelTopForIndex(selDay - 1, days.length),
+      };
+      const prevTop = col === 'year' ? d.yearTop : col === 'month' ? d.monthTop : d.dayTop;
 
+      const patch: Partial<WheelData> = {
+        selYear,
+        selMonth,
+        selDay,
+        yearTop: tops.year,
+        monthTop: tops.month,
+        dayTop: tops.day,
+      };
+      if (days !== d.days) patch.days = days;
       this.setData(patch);
 
-      const target = col === 'year' ? yearTop : col === 'month' ? monthTop : dayTop;
-      if (Math.abs(s._scrollTop[col] - target) > 0.5) {
-        this.setData(col === 'year' ? { yearTop: target } : col === 'month' ? { monthTop: target } : { dayTop: target });
-      }
+      if (Math.abs(s._scrollTop[col] - tops[col]) <= 0.5) return;
+      if (Math.abs(prevTop - tops[col]) > 0.5) return;
+
+      this.setData(this.topPatch(col, tops[col] + REBOUND_NUDGE_PX));
+      if (s._reboundTimer !== undefined) clearTimeout(s._reboundTimer);
+      s._reboundTimer = setTimeout(() => {
+        s._reboundTimer = undefined;
+        if (!s._mounted) return;
+        this.setData(this.topPatch(col, tops[col]));
+      }, 0);
     },
 
     onOk(): void {
@@ -217,7 +269,6 @@ Component({
       this.triggerEvent('change', { value });
     },
 
-
     onCancel(): void {
       this.triggerEvent('close');
     },
@@ -226,11 +277,7 @@ Component({
       this.triggerEvent('close');
     },
 
-
-    noop(): void {
-
-    },
-
+    noop(): void {},
 
     onToday(): void {
       this.triggerEvent('change', { value: todayISO8() });
