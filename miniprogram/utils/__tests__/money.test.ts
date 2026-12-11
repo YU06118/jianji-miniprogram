@@ -48,6 +48,15 @@ describe('sanitizeAmountInput', () => {
     expect(sanitizeAmountInput('-1')).toBeNull();
     expect(sanitizeAmountInput('1.2.3')).toBeNull();
   });
+
+  it('拒绝首位多个 0（原生键盘输入）', () => {
+    expect(sanitizeAmountInput('00')).toBeNull();
+    expect(sanitizeAmountInput('00.5')).toBeNull();
+    expect(sanitizeAmountInput('012')).toBeNull();
+    expect(sanitizeAmountInput('0')).toBe('0');
+    expect(sanitizeAmountInput('0.5')).toBe('0.5');
+    expect(sanitizeAmountInput('0.00')).toBe('0.00');
+  });
 });
 
 describe('formatYuan', () => {

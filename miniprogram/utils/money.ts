@@ -9,6 +9,7 @@ export function sanitizeAmountInput(raw: string): string | null {
   if ((value.match(/\./g) ?? []).length > 1) return null;
   const [integer = '', decimal = ''] = value.split('.');
   if (integer.length > MAX_INTEGER_DIGITS) return null;
+  if (integer.length > 1 && integer.startsWith('0')) return null;
   if (decimal.length > 2) return null;
   return value;
 }
