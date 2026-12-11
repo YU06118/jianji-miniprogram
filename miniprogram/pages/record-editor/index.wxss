@@ -92,6 +92,18 @@
   font-size: var(--fs-amount-md);
 }
 
+.editor-amount__input {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-amount-lg);
+  font-weight: 700;
+  color: inherit;
+}
+
+.editor-amount__placeholder {
+  color: var(--color-text-3);
+}
+
 .editor-categories {
   max-height: 26vh;
   padding: 0 var(--page-gutter);
@@ -256,5 +268,6 @@
   bottom: 0;
   z-index: var(--z-content);
   background: var(--color-bg-bottom);
-  padding: var(--sp-3) var(--page-gutter) 0;
+  padding: var(--sp-3) var(--page-gutter) calc(var(--sp-3) + env(safe-area-inset-bottom));
+  transition: transform var(--dur-short) var(--ease-standard);
 }

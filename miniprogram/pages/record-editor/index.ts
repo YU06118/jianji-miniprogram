@@ -3,9 +3,7 @@ import type { Account, BillRecord, CompatInfo, RecordType } from '../../types';
 import { listAccounts, ensurePresetAccounts } from '../../services/category.service';
 import { createRecord, getRecord, updateRecord } from '../../services/record.service';
 import { todayISO8 } from '../../utils/date';
-import { canSaveAmount, formatYuan, parseAmountToCents } from '../../utils/money';
-import { EMPTY_KEYPAD, keypadFromString, pressKey } from '../../utils/keypad';
-import type { KeypadState } from '../../utils/keypad';
+import { canSaveAmount, formatYuan, parseAmountToCents, sanitizeAmountInput } from '../../utils/money';
 import { getThemeBootstrap } from '../../utils/nav';
 import { pickAndCompressImages } from '../../utils/image';
 import { showErrorToast, showSuccessToast } from '../../utils/logger';
@@ -20,8 +18,9 @@ interface EditorData {
   type: RecordType;
   accounts: Account[];
   selectedAccountId: string;
-  keypad: KeypadState;
   amountText: string;
+  amountEditing: boolean;
+  keyboardOffset: number;
   canSave: boolean;
   date: string;
   note: string;
@@ -42,8 +41,9 @@ Page({
     type: 'expense' as RecordType,
     accounts: [] as Account[],
     selectedAccountId: '',
-    keypad: EMPTY_KEYPAD,
-    amountText: '0',
+    amountText: '',
+    amountEditing: false,
+    keyboardOffset: 0,
     canSave: false,
     date: '',
     note: '',
@@ -64,7 +64,7 @@ Page({
     }
     const type: RecordType = record?.type ?? 'expense';
     const selectedAccountId = record?.accountId ?? accounts.find((a) => a.type === type)?._id ?? '';
-    const keypad = record ? keypadFromString(formatYuan(record.amountInCents)) : EMPTY_KEYPAD;
+    const amountText = record ? formatYuan(record.amountInCents) : '';
     this.setData({
       ...getThemeBootstrap(),
       today: todayISO8(),
@@ -72,13 +72,15 @@ Page({
       type,
       accounts: accounts.filter((a) => a.type === type),
       selectedAccountId,
-      keypad,
-      amountText: keypad.display,
-      canSave: canSaveAmount(keypad.display, !!selectedAccountId),
+      amountText,
+      canSave: canSaveAmount(amountText, !!selectedAccountId),
       date: record?.date ?? todayISO8(),
       note: record?.note ?? '',
       images: record?.images ?? [],
     });
+    const self = this as { _kbHandler?: (event: { height: number }) => void };
+    self._kbHandler = (event: { height: number }) => this.onKeyboardHeightChange(event);
+    wx.onKeyboardHeightChange(self._kbHandler);
   },
 
   syncCanSave(): void {
@@ -103,10 +105,26 @@ Page({
     this.syncCanSave();
   },
 
-  onKey(event: { detail: { key: string } }): void {
-    const keypad = pressKey(this.data.keypad, event.detail.key);
-    this.setData({ keypad, amountText: keypad.display });
+  onAmountInput(event: { detail: { value: string } }): void {
+    const clean = sanitizeAmountInput(event.detail.value);
+    if (clean === null) return;
+    this.setData({ amountText: clean, amountEditing: true });
     this.syncCanSave();
+  },
+
+  onAmountFocus(): void {
+    this.setData({ amountEditing: true });
+  },
+
+  onAmountBlur(): void {
+    const cents = parseAmountToCents(this.data.amountText);
+    const formatted = cents !== null && cents > 0 ? formatYuan(cents) : '';
+    this.setData({ amountText: formatted, amountEditing: false });
+    this.syncCanSave();
+  },
+
+  onKeyboardHeightChange(event: { height: number }): void {
+    this.setData({ keyboardOffset: Math.max(0, event.height) });
   },
 
   onNoteInput(event: { detail: { value: string } }): void {
@@ -201,7 +219,15 @@ Page({
   },
 
   onUnload(): void {
-    const self = this as { _exitTimer?: ReturnType<typeof setTimeout>; _todayTimer?: ReturnType<typeof setTimeout> };
+    const self = this as {
+      _exitTimer?: ReturnType<typeof setTimeout>;
+      _todayTimer?: ReturnType<typeof setTimeout>;
+      _kbHandler?: (event: { height: number }) => void;
+    };
+    if (self._kbHandler) {
+      wx.offKeyboardHeightChange(self._kbHandler);
+      self._kbHandler = undefined;
+    }
     if (self._exitTimer !== undefined) {
       clearTimeout(self._exitTimer);
       self._exitTimer = undefined;
