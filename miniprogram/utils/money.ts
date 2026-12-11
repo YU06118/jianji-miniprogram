@@ -40,24 +40,15 @@ export function formatYuan(cents: number): string {
   return `${sign}${yuan}.${fraction < 10 ? '0' : ''}${fraction}`;
 }
 
-/**
- * 格式化为带符号的金额文本（收支区分不仅靠颜色）。
- * type='income' 前缀 '+'，type='expense' 前缀 '−'（U+2212）。
- */
 export function formatSignedYuan(cents: number, type: 'income' | 'expense'): string {
   const prefix = type === 'income' ? '+' : '\u2212';
   return `${prefix}\u00a0¥${formatYuan(cents)}`;
 }
 
-/** 整数分求和（纯整数运算） */
 export function sumCents(values: number[]): number {
   return values.reduce((acc, item) => acc + item, 0);
 }
 
-/**
- * 计算占比（0~1），仅用于展示层。
- * 分母为 0 时返回 0，避免 NaN / Infinity 进入视图层。
- */
 export function ratioOf(part: number, total: number): number {
   if (total <= 0) return 0;
   return part / total;

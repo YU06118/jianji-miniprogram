@@ -96,7 +96,7 @@ Page({
       value: t.expenseInCents,
     }));
 
-    // 预算进度
+
     const budgets = budgetsOfMonth(month);
     const progress: BudgetProgress[] = computeProgress(month, all, accounts, budgets);
     const progressViews: ProgressView[] = progress.map((p) => ({

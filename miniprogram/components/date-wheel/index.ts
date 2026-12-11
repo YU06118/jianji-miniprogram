@@ -217,7 +217,7 @@ Component({
       this.triggerEvent('change', { value });
     },
 
-    /** 取消 / 遮罩：关闭且不写值 */
+
     onCancel(): void {
       this.triggerEvent('close');
     },
@@ -226,12 +226,12 @@ Component({
       this.triggerEvent('close');
     },
 
-    /** 阻止冒泡占位 */
+
     noop(): void {
-      // no-op
+
     },
 
-    /** 今天：立即选中并关闭（与第一版「今天」快捷入口行为一致） */
+
     onToday(): void {
       this.triggerEvent('change', { value: todayISO8() });
     },

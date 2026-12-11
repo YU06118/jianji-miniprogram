@@ -35,11 +35,10 @@ export function buildPresetAccounts(now: string = new Date().toISOString()): Acc
   }));
 }
 
-/** 若本地无分类数据则初始化预设（幂等） */
 export function ensurePresetAccounts(): Account[] {
   const existing = loadAccounts();
   if (existing.length > 0) return existing;
-  // 仅在从未初始化过时写入；若已有墓碑则追加预设，不覆盖墓碑
+
   const tombstones = readAllAccounts();
   const presets = buildPresetAccounts();
   saveAccounts([...presets, ...tombstones]);
@@ -51,14 +50,13 @@ export function listAccounts(type?: RecordType): Account[] {
   return type ? all.filter((a) => a.type === type) : all;
 }
 
-/** 新增自定义分类 */
 export function createAccount(input: {
   name: string;
   type: RecordType;
   icon: string;
   color: string;
 }): Account {
-  const all = readAllAccounts(); // 基于全量写入，保留既有墓碑
+  const all = readAllAccounts();
   const activeCount = all.filter((a) => !a.isDeleted).length;
   const now = new Date().toISOString();
   const account: Account = {
@@ -77,26 +75,23 @@ export function createAccount(input: {
   return account;
 }
 
-/** 编辑分类名称/图标（预设可改名，但不可删除） */
 export function updateAccount(id: string, patch: Partial<Pick<Account, 'name' | 'icon' | 'color'>>): void {
   const all = readAllAccounts();
   const idx = all.findIndex((a) => a._id === id);
-  if (idx < 0 || all[idx].isDeleted) return; // 墓碑不可编辑
+  if (idx < 0 || all[idx].isDeleted) return;
   all[idx] = { ...all[idx], ...patch, updatedAt: new Date().toISOString() };
   saveAccounts(all);
 }
 
-/** 软删除分类（预设分类拒绝删除，返回 false） */
 export function deleteAccount(id: string): boolean {
   const all = readAllAccounts();
   const idx = all.findIndex((a) => a._id === id);
-  if (idx < 0 || all[idx].builtIn || all[idx].isDeleted) return false; // 幂等
+  if (idx < 0 || all[idx].builtIn || all[idx].isDeleted) return false;
   all[idx] = { ...all[idx], isDeleted: true, updatedAt: new Date().toISOString() };
   saveAccounts(all);
   return true;
 }
 
-/** 排序：传入新的 id 顺序，写回 sortOrder（墓碑保持原位置不参与排序） */
 export function reorderAccounts(ids: string[]): void {
   const all = readAllAccounts();
   const orderMap = new Map(ids.map((id, index) => [id, index]));

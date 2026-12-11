@@ -76,9 +76,9 @@ describe('budget.service upsert', () => {
     expect(removeBudget('2026-01', null)).toBe(true);
     expect(getBudget('2026-01', null)).toBeNull();
     expect(budgetsOfMonth('2026-01')).toHaveLength(0);
-    // 重复删除返回 false
+
     expect(removeBudget('2026-01', null)).toBe(false);
-    // 不产生 ¥X/¥0.00 的荒谬进度条目
+
     expect(computeProgress('2026-01', [], accounts, budgetsOfMonth('2026-01'))).toHaveLength(0);
   });
 

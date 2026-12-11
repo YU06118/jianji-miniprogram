@@ -155,8 +155,8 @@ Page({
       const firstAdded = added.shift() as ViewGroup;
       const merged = [...groups[lastIndex].records, ...firstAdded.records];
       patch[`groups[${lastIndex}].records`] = merged;
-      // BUG-ALL-01：跨页同日合并时重算该日小计，否则小计停留在第一页旧值。
-      // totalText 由 formatYuan(非负整数分) 生成，parseAmountToCents 反解安全。
+
+
       const oldCents = parseAmountToCents(groups[lastIndex].totalText) ?? 0;
       const addedCents = parseAmountToCents(firstAdded.totalText) ?? 0;
       patch[`groups[${lastIndex}].totalText`] = formatYuan(oldCents + addedCents);
@@ -175,7 +175,7 @@ Page({
     wx.navigateTo({ url: `/pages/record-editor/index?id=${event.currentTarget.dataset.id}` });
   },
 
-  /** 删除：先折叠高度（320ms）再移除，避免列表跳动 */
+
   onDeleteRecord(event: { currentTarget: { dataset: { id: string } } }): void {
     const id = event.currentTarget.dataset.id;
     const self = this as unknown as { _deleteTimer?: ReturnType<typeof setTimeout> };
@@ -190,7 +190,7 @@ Page({
     }, 320);
   },
 
-  /** 页面卸载时清理删除动画 timer（OBS-S2-01，与 Q6 同类隐患） */
+
   onUnload(): void {
     const self = this as unknown as { _deleteTimer?: ReturnType<typeof setTimeout> };
     if (self._deleteTimer !== undefined) {

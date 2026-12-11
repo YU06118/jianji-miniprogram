@@ -56,7 +56,7 @@ Page({
       note: record.note,
       images: record.images,
     });
-    playPageEnter(this); 
+    playPageEnter(this);
   },
 
   onEdit(): void {
@@ -66,7 +66,7 @@ Page({
   onDelete(): void {
     deleteRecord(this.data.id);
     showSuccessToast('已删除');
-    // 阶段二：改走统一退出动画链路（原先裸 setTimeout 无动画、无 timer 清理）
+
     exitAndBack();
   },
 

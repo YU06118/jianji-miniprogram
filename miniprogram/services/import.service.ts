@@ -83,7 +83,6 @@ export function validateImport(input: unknown): ImportValidateResult {
   };
 }
 
-/** 导出数据结构 */
 export function buildExportPayload(
   accounts: Account[],
   records: BillRecord[],

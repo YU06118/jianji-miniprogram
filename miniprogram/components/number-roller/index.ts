@@ -23,7 +23,7 @@ Component({
     },
   },
   methods: {
-    /** generation token：快速切换 value 时作废旧动画链，避免并发写 text 导致终值错误 */
+
     rollTo(target: number): void {
       const gen = (this as { _rollGen?: number })._rollGen ?? 0;
       const nextGen = gen + 1;
@@ -34,11 +34,11 @@ Component({
       const startCents = Math.round(startValue * 100);
       const startTime = Date.now();
       const tick = (): void => {
-        // 已被更新的 rollTo 取代 → 停止旧链
+
         if ((this as { _rollGen?: number })._rollGen !== nextGen) return;
         const elapsed = Date.now() - startTime;
         const progress = Math.min(elapsed / DURATION, 1);
-        // ease-out cubic
+
         const eased = 1 - Math.pow(1 - progress, 3);
         const current = Math.round(startCents + (target - startCents) * eased);
         this.setData({ text: `${this.properties.sign}${formatYuan(current)}` });

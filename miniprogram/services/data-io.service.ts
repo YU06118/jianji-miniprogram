@@ -18,7 +18,6 @@ export function exportFileName(): string {
   return `简记备份-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
 }
 
-/** 组装导出载荷（含墓碑全量）——纯函数，单测覆盖 */
 export function buildExportFromStorage(): ReturnType<typeof buildExportPayload> {
   return buildExportPayload(
     readAllAccounts(),
@@ -28,7 +27,6 @@ export function buildExportFromStorage(): ReturnType<typeof buildExportPayload> 
   );
 }
 
-/** 写入导出文件到用户数据目录，返回本地路径 */
 export function writeExportFile(): string {
   const fs = wx.getFileSystemManager();
   const filePath = `${wx.env.USER_DATA_PATH}/${exportFileName()}`;
@@ -36,18 +34,16 @@ export function writeExportFile(): string {
   return filePath;
 }
 
-/** 分享失败分类（第六阶段）：决定用户看到哪句提示，不再一律「操作失败，请重试」 */
 export type ShareFailReason = 'success' | 'cancel' | 'unsupported' | 'invalid-path' | 'unknown';
 
 export interface ShareResult {
   ok: boolean;
   reason: ShareFailReason;
   filePath: string;
-  /** 原始 errMsg，打控制台供真机取证 */
+
   errMsg: string;
 }
 
-/** 纯函数：按 errMsg 区分「工具不支持 / 用户取消 / 文件路径不合法 / 未知」 */
 export function classifyShareError(errMsg: string): ShareFailReason {
   const msg = errMsg.toLowerCase();
   if (msg.includes('cancel')) return 'cancel';
@@ -70,7 +66,6 @@ export function classifyShareError(errMsg: string): ShareFailReason {
   return 'unknown';
 }
 
-/** 分享导出文件到聊天（须在用户点击行为中调用）；失败不弹无信息 toast，返回分类结果 */
 export function shareExportFile(filePath: string, fileName: string): Promise<ShareResult> {
   return new Promise<ShareResult>((resolve) => {
     wx.shareFileMessage({
@@ -79,7 +74,7 @@ export function shareExportFile(filePath: string, fileName: string): Promise<Sha
       success: () => resolve({ ok: true, reason: 'success', filePath, errMsg: '' }),
       fail: (err) => {
         const errMsg = typeof err?.errMsg === 'string' ? err.errMsg : String(err ?? '');
-        // 提示词第六阶段：把失败码打到控制台，真机可据此区分三种情况
+
         console.error('[JJ] shareFileMessage fail', errMsg);
         resolve({
           ok: false,
@@ -92,7 +87,6 @@ export function shareExportFile(filePath: string, fileName: string): Promise<Sha
   });
 }
 
-/** 最后兜底：把导出 JSON 内容复制到剪贴板（不依赖文件分享能力） */
 export function copyExportJsonToClipboard(): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     const data = JSON.stringify(buildExportFromStorage(), null, 2);
@@ -107,7 +101,6 @@ export function copyExportJsonToClipboard(): Promise<boolean> {
   });
 }
 
-/** 读取并校验导入文件：返回校验结果，不写入 */
 export function readImportFile(filePath: string): ReturnType<typeof validateImport> {
   try {
     const text = wx.getFileSystemManager().readFileSync(filePath, 'utf8') as string;
@@ -120,13 +113,9 @@ export function readImportFile(filePath: string): ReturnType<typeof validateImpo
   }
 }
 
-/**
- * 执行导入：仅在校验通过时整体覆盖写入；失败不触碰任何存储（整体回滚语义）。
- * 返回是否成功。
- */
 export function applyImport(result: ReturnType<typeof validateImport>): boolean {
   if (!result.valid) return false;
-  // 校验通过后再写入，任一写入失败都尽量回滚到导入前
+
   const backup = {
     accounts: readAllAccounts(),
     records: readAllRecords(),
@@ -139,7 +128,7 @@ export function applyImport(result: ReturnType<typeof validateImport>): boolean 
     return true;
   } catch (error) {
     reportError('applyImport', error);
-    // 回滚
+
     saveAccounts(backup.accounts);
     saveRecords(backup.records);
     saveBudgets(backup.budgets);
@@ -147,7 +136,6 @@ export function applyImport(result: ReturnType<typeof validateImport>): boolean 
   }
 }
 
-/** 选择本地 JSON 文件（用于导入） */
 export function chooseImportFile(): Promise<string | null> {
   return new Promise<string | null>((resolve) => {
     wx.chooseMessageFile({

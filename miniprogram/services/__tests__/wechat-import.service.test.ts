@@ -78,7 +78,7 @@ describe('1. 表头定位 + 笔数自校验（IC-4）', () => {
       expenseRow({ direction: '/', amount: '¥1.00', txn: 'TXN003' }),
     );
     const rows = splitCsvLine(text);
-    expect(locateHeader(rows)).toBe(17); 
+    expect(locateHeader(rows)).toBe(17);
 
     const preview = buildPreview({
       text,
@@ -90,7 +90,7 @@ describe('1. 表头定位 + 笔数自校验（IC-4）', () => {
     expect(preview.declared.income).toBe(1);
     expect(preview.declared.expense).toBe(1);
     expect(preview.declared.neutral).toBe(1);
-    expect(preview.added).toBe(2); 
+    expect(preview.added).toBe(2);
     expect(preview.neutral).toBe(1);
     expect(preview.selfChecked).toBe(true);
     expect(preview.monthRange).toBe('2026-10-01 → 2026-10-31');
@@ -120,7 +120,7 @@ describe('2. 收入方向正确（P-3）', () => {
     const preview = buildPreview({ text, existingTxnIds: new Set(), existingBuckets: new Map() });
     expect(preview.ok).toBe(true);
     expect(preview.neutral).toBe(1);
-    expect(preview.rows).toHaveLength(0); 
+    expect(preview.rows).toHaveLength(0);
   });
 });
 
@@ -323,7 +323,7 @@ describe('11. 预览 == 实际写入（W-3 / INV-9）', () => {
     });
     expect(result.ok).toBe(true);
     expect(result.actualAdded).toBe(preview.added);
-    expect(saved[0].length).toBe(preview.added); // backup 为空，写入即新增笔数
+    expect(saved[0].length).toBe(preview.added);
   });
 
   it('写入笔数不符 → 回滚 + WRITE_FAILED', () => {
@@ -339,7 +339,7 @@ describe('11. 预览 == 实际写入（W-3 / INV-9）', () => {
     });
     expect(result.ok).toBe(false);
     expect(result.code).toBe(ErrorCode.WRITE_FAILED);
-    expect(writes).toEqual([1, 0]); // 写入后回滚到 backup
+    expect(writes).toEqual([1, 0]);
   });
 
   it('回滚本身失败 → ROLLBACK_FAILED，不谎报已回滚', () => {
@@ -407,7 +407,7 @@ describe('常量表可替换性（样本先行）', () => {
   });
 
   it('解析实现零 "* 100"（P-2 静态口径）', () => {
-    // 本文件只测行为；静态数由 verify-static 规则集之外的 AC-3 断言覆盖
+
     expect(parseAmountToCents('¥1.00')).toBe(100);
   });
 });

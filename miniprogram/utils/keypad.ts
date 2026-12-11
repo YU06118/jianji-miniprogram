@@ -41,7 +41,7 @@ export function pressKey(state: KeypadState, key: string): KeypadState {
   }
 
   if (state.display === '0') {
-    // 前导 0 直接替换为输入数字
+
     return { ...state, display: key, integerDigits: 1 };
   }
   if (state.integerDigits >= 9) return state;
@@ -52,7 +52,6 @@ export function pressKey(state: KeypadState, key: string): KeypadState {
   };
 }
 
-/** 从字符串初始化键盘状态（编辑态回填） */
 export function keypadFromString(value: string): KeypadState {
   const clean = /^\d*\.?\d{0,2}$/.test(value) && value !== '' && value !== '.' ? value : '0';
   const hasDot = clean.includes('.');

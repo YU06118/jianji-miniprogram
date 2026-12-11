@@ -62,7 +62,6 @@ function formatCents(cents: number): string {
   return `${sign}${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
 }
 
-/** 文件扩展名分流（§2.1）：xlsx/zip/其他扩展名分别拒绝，不尝试解压或解析 */
 function classifyExtension(fileName: string): ErrorCode | null {
   const ext = fileName.toLowerCase().split('.').pop() ?? '';
   if (ext === 'xlsx' || ext === 'xls') return ErrorCode.UNSUPPORTED_XLSX;
@@ -71,11 +70,6 @@ function classifyExtension(fileName: string): ErrorCode | null {
   return null;
 }
 
-/**
- * UTF-8 解码器（纯字符串路径，不依赖 TextDecoder）。
- * U9 仅在开发者工具验证 TextDecoder('gbk') 可用，小程序逻辑层未核实，故自实现避免隐式降级。
- * 非法字节序列返回 U+FFFD，由后续「≥3 列命中」隐式判为 ENCODING_UNSUPPORTED。
- */
 function decodeUtf8(bytes: Uint8Array): string {
   let out = '';
   for (let i = 0; i < bytes.length; i += 1) {
@@ -120,7 +114,6 @@ function decodeUtf8(bytes: Uint8Array): string {
   return out;
 }
 
-/** 不传 encoding 读 ArrayBuffer，剥一次 UTF-8 BOM，按 UTF-8 解码（§2.3） */
 function readCsvText(filePath: string): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     wx.getFileSystemManager().readFile({
@@ -139,7 +132,6 @@ function readCsvText(filePath: string): Promise<string> {
   });
 }
 
-/** 选择 csv 聊天文件；cancel 静默返回 null（§2.2） */
 function chooseCsvFile(): Promise<{ path: string; name: string } | null> {
   return new Promise((resolve) => {
     wx.chooseMessageFile({
@@ -167,11 +159,11 @@ Page({
     recordCount: 0,
     accountCount: 0,
     budgetCount: 0,
-    /** 覆盖确认弹窗（mode=cover） */
+
     coverShow: false,
     coverRecordCount: 0,
     coverAccountCount: 0,
-    /** 微信账单预览弹窗（mode=merge） */
+
     mergeShow: false,
     preview: null as PreviewResult | null,
     previewTitle: '微信账单',
@@ -199,7 +191,7 @@ Page({
     });
   },
 
-  // ===== JSON 备份：覆盖语义 =====
+
 
   async onExport(): Promise<void> {
     let filePath: string;
@@ -243,7 +235,7 @@ Page({
     if (!ok) showErrorToast('复制失败，请手动复制弹窗中的文件路径');
   },
 
-  /** 选 JSON → 校验 → 覆盖确认弹窗（mode=cover）→ 整体覆盖 */
+
   async onImport(): Promise<void> {
     if (isImporting) return;
     const path = await chooseImportFile();
@@ -286,9 +278,9 @@ Page({
     }
   },
 
-  // ===== 微信账单：合并语义 =====
 
-  /** 从聊天文件选 csv → 分流 → 解析 → 预览（零写入） */
+
+
   async onImportWechat(): Promise<void> {
     if (isImporting) return;
     const picked = await chooseCsvFile();
@@ -306,7 +298,7 @@ Page({
     }
   },
 
-  /** 粘贴兜底：textarea 是主路径，剪贴板仅一键填入 */
+
   onPasteInput(event: { detail: { value: string } }): void {
     this.setData({ pasteText: event.detail.value });
   },
@@ -368,7 +360,7 @@ Page({
     this.setData({ mergeShow: false, preview: null, pasteMode: false });
   },
 
-  /** 确认后写 preview 快照：一次 saveRecords + 笔数校验 + 失败回滚 */
+
   onMergeConfirm(): void {
     const preview = this.data.preview;
     if (!preview || isImporting) return;
@@ -412,7 +404,7 @@ Page({
       try {
         this.refreshCounts();
       } catch (error) {
-        // 刷新失败不影响导入结果（W-3.6）
+
         console.error('[JJ] refreshCounts after import failed', error);
       }
     } catch (error) {
@@ -423,7 +415,7 @@ Page({
     }
   },
 
-  /** 展开层文案：差异按分类列，格式统一 */
+
   formatCents(cents: number): string {
     return formatCents(cents);
   },

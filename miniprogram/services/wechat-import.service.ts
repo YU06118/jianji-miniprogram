@@ -127,22 +127,17 @@ export function classify(transactionType: string, product: string, merchant: str
   return FALLBACK_CATEGORY_ID;
 }
 
-// ===== CSV 切分（§3.2：字符级状态机，行与字段同时产出） =====
 
 export interface CsvRow {
   fields: string[];
-  /** 逻辑行序（从 0 开始） */
+
   index: number;
-  /** 未闭合引号 */
+
   error?: 'UNCLOSED_QUOTE';
 }
 
 type ScanState = 'start' | 'plain' | 'quoted' | 'afterQuote';
 
-/**
- * 严格 RFC 4180：逗号分隔、双引号包裹、"" 转义、CRLF/裸 LF/裸 CR 行分隔。
- * 首字符 U+FEFF 只剥一次；未闭合引号归错误行；不 split(',')、不全局 trim。
- */
 export function splitCsvLine(input: string): CsvRow[] {
   const text = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input;
   const rows: CsvRow[] = [];
@@ -179,7 +174,7 @@ export function splitCsvLine(input: string): CsvRow[] {
           state = 'afterQuote';
         }
       } else {
-        // 字段内 \r / \n 原样保留，不结束行
+
         field += ch;
       }
       continue;
@@ -199,7 +194,7 @@ export function splitCsvLine(input: string): CsvRow[] {
       continue;
     }
     if (ch === '"' && state === 'afterQuote') {
-      // 闭合引号后紧跟字面引号，按转义处理并回到 quoted
+
       field += '"';
       state = 'quoted';
       continue;
@@ -213,7 +208,6 @@ export function splitCsvLine(input: string): CsvRow[] {
   return rows;
 }
 
-/** 列名归一化：去空白 + 全角括号转半角 */
 export function normalizeHeader(raw: string): string {
   return raw
     .replace(/[\s\u00A0\u3000]/g, '')
@@ -221,12 +215,10 @@ export function normalizeHeader(raw: string): string {
     .replace(/）/g, ')');
 }
 
-/** 商户规范化（§3.6.2）：写入与去重必须共用同一函数 */
 export function normalizeMerchant(raw: string): string {
   return stripZeroWidth(raw).replace(/\u3000/g, ' ').trim();
 }
 
-/** 表头定位：≥3 完整列名命中且整行无冒号；返回 -1 表示未找到 */
 export function locateHeader(rows: readonly CsvRow[]): number {
   const tokens = new Set(WECHAT_HEADER_TOKENS.map(normalizeHeader));
   for (let i = 0; i < rows.length; i += 1) {
@@ -243,7 +235,6 @@ export function locateHeader(rows: readonly CsvRow[]): number {
   return -1;
 }
 
-// ===== 金额（§3.3：纯字符串路径，实现中零 "* 100"） =====
 
 export function parseAmountToCents(raw: string): number | null {
   const s = raw.replace(/[¥￥]/g, '').replace(/,/g, '').replace(/[\s\u00A0\u3000]/g, '');
@@ -256,14 +247,13 @@ export function parseAmountToCents(raw: string): number | null {
   return Number.isSafeInteger(cents) && cents >= 0 ? cents : null;
 }
 
-// ===== 候选与去重（§3.6） =====
 
 export interface Candidate {
   txnId?: string;
   date: string;
-  /** 去重口径：原始金额分 */
+
   amountCentsOriginal: number;
-  /** 写入口径：部分退款为净额分 */
+
   amountInCents: number;
   merchant: string;
   categoryId: string;
@@ -289,7 +279,6 @@ export interface DedupeResult {
   skippedByCount: number;
 }
 
-/** 两类键分开计数，顺序固定；txnId 命中不消耗 bucket 名额 */
 export function dedupe(input: DedupeInput): DedupeResult {
   const accepted: Candidate[] = [];
   const batchTxnIds = new Set<string>();
@@ -320,7 +309,6 @@ export function dedupe(input: DedupeInput): DedupeResult {
   return { accepted, skippedByTxnId, skippedByCount };
 }
 
-// ===== 预览（§3.1 / §3.7） =====
 
 export interface DeclaredCounts {
   total?: number;
@@ -343,7 +331,7 @@ export interface PreviewDifference {
 export interface PreviewResult {
   ok: boolean;
   code?: ErrorCode;
-  /** 不可变快照：确认后写入这一份，不重新解析 */
+
   rows: readonly Candidate[];
   added: number;
   skippedByTxnId: number;
@@ -355,7 +343,7 @@ export interface PreviewResult {
   monthRange?: string;
   selfChecked: boolean;
   differences: PreviewDifference[];
-  /** 粘贴路径无说明行，跳过笔数自校验 */
+
   fromPaste: boolean;
 }
 
@@ -415,10 +403,6 @@ const EMPTY_PREVIEW = (code: ErrorCode, fromPaste: boolean): PreviewResult => ({
   fromPaste,
 });
 
-/**
- * 纯函数：文本 → 预览结构，零写入。
- * 表头不命中 → HEADER_UNRECOGNIZED；抛异常 → PARSE_ABORTED。
- */
 export function buildPreview(input: BuildPreviewInput): PreviewResult {
   const fromPaste = input.fromPaste === true;
   try {
@@ -475,7 +459,7 @@ export function buildPreview(input: BuildPreviewInput): PreviewResult {
             ? 'expense'
             : 'neutral';
 
-      // 退款三分支：全额不计 / 部分净额 / 抽不出金额归错误行
+
       let writeAmount = original;
       if (statusRaw.includes(REFUND_FULL_TOKEN)) {
         refundFull += 1;
@@ -505,7 +489,7 @@ export function buildPreview(input: BuildPreviewInput): PreviewResult {
         !KNOWN_STATUS_TOKENS.includes(statusRaw) &&
         direction !== 'neutral'
       ) {
-        // 未知状态显式归错误行，不得默认按支出处理；中性交易状态不参与此判定
+
         errorRows += 1;
         continue;
       }
@@ -544,7 +528,7 @@ export function buildPreview(input: BuildPreviewInput): PreviewResult {
     });
     const added = deduped.accepted.length;
 
-    // 笔数自校验：按收入/支出/中性分别断言；粘贴路径无说明行则跳过
+
     const differences: PreviewDifference[] = [];
     let selfChecked = true;
     if (!fromPaste && declared.total !== undefined) {
@@ -604,7 +588,6 @@ export function buildPreview(input: BuildPreviewInput): PreviewResult {
   }
 }
 
-// ===== 写库流程（依赖注入纯函数，U7 退化落点：service 层可测） =====
 
 export interface WriteInput<T> {
   currentRecords: readonly T[];
@@ -621,11 +604,6 @@ export interface WriteResult {
   actualAdded: number;
 }
 
-/**
- * 一次 saveRecords 整体写入 + 写失败回滚 + added 校验（W-3 / INV-9）。
- * 备份不跨进程持久化：小程序被杀掉时无恢复能力（一期显式边界）。
- * saveRecords 无单次上限（U6 已核实：writeJSON 一次 setStorageSync）；触顶需分批改造，一期不做。
- */
 export function applyWechatImport<T>(input: WriteInput<T>): WriteResult {
   const backup = input.currentRecords.map((r) => ({ ...r }));
   const rowsToAdd = input.rows.map(input.makeRecord);
