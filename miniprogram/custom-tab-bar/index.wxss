@@ -1,4 +1,4 @@
-@import "../theme.wxss";
+@import "./theme.wxss";
 
 .tabbar {
   position: fixed;
