@@ -24,3 +24,6 @@ project.private.config.json
 
 # Logs
 *.log
+
+# Legacy WeChat DevTools scaffold (not part of this project)
+miniprogram-1/
