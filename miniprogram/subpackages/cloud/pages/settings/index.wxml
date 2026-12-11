@@ -18,8 +18,9 @@
 
     <glass-card padded>
       <view class="cloud-row"><text>上次同步</text><text>{{lastSyncText}}</text></view>
-      <view wx:if="{{lastError}}" class="cloud-error">上次错误：{{lastError}}</view>
-      <glass-button variant="primary" block bind:tapbutton="onSyncNow">立即同步</glass-button>
+      <view wx:if="{{lastError}}" class="cloud-error">同步失败原因：{{lastError}}</view>
+      <view wx:elif="{{lastWarn}}" class="cloud-error">同步提醒：{{lastWarn}}</view>
+      <glass-button variant="primary" block bind:tapbutton="onSyncNow">{{syncing ? '同步中…' : '立即同步'}}</glass-button>
     </glass-card>
 
     <glass-card padded>

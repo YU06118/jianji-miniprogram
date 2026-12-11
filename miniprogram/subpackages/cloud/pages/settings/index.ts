@@ -1,4 +1,3 @@
-
 import type { CompatInfo } from '../../../../types';
 import {
   isSyncEnabled,
@@ -18,6 +17,7 @@ interface SyncStatusView {
   enabled: boolean;
   lastSyncText: string;
   lastError: string;
+  lastWarn: string;
   syncing: boolean;
 }
 
@@ -29,21 +29,25 @@ Page({
     enabled: false,
     lastSyncText: '从未同步',
     lastError: '',
+    lastWarn: '',
     syncing: false,
   } as SyncStatusView,
 
   onLoad(): void {
     this.setData(getThemeBootstrap());
     this.refresh();
-    playPageEnter(this); 
+    playPageEnter(this);
   },
 
   refresh(): void {
     const status = getSyncStatus();
     this.setData({
       enabled: status.enabled,
-      lastSyncText: status.lastSyncAt ? new Date(status.lastSyncAt).toLocaleString('zh-CN') : '从未同步',
+      lastSyncText: status.lastSyncAt
+        ? new Date(status.lastSyncAt).toLocaleString('zh-CN')
+        : '从未同步',
       lastError: status.lastError,
+      lastWarn: status.lastWarn,
     });
   },
 
@@ -52,12 +56,17 @@ Page({
     if (next) {
       wx.showModal({
         title: '开启云同步',
-        content: '开启后数据将同步到你本人名下的云开发空间，遵循「仅创建者可读写」。本地数据始终是唯一真源，关闭同步不影响记账。',
+        content:
+          '开启后数据将同步到你本人名下的云开发空间，遵循「仅创建者可读写」。本地数据始终是唯一真源，关闭同步不影响记账。',
         success: (res) => {
           if (!res.confirm) return;
           setSyncEnabled(true);
-          initCloudIfNeeded();
+          const ready = initCloudIfNeeded();
           this.refresh();
+          if (!ready) {
+            showErrorToast('云开发初始化失败，请先部署 sync 云函数');
+            return;
+          }
           showSuccessToast('云同步已开启，请先在云开发控制台初始化集合');
         },
       });
@@ -75,11 +84,12 @@ Page({
     }
     if (this.data.syncing) return;
     this.setData({ syncing: true });
-    const ok = await syncOnce();
+    const outcome = await syncOnce();
     this.setData({ syncing: false });
     this.refresh();
-    if (ok) showSuccessToast('同步完成');
-    else showErrorToast('同步失败，本地数据已保留');
+    if (!outcome.ok) showErrorToast('同步失败，原因见下方');
+    else if (outcome.partial) showErrorToast(outcome.message);
+    else showSuccessToast('同步完成');
   },
 
   goToPrivacy(): void {
