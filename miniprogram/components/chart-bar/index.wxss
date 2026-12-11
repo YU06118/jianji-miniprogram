@@ -45,10 +45,6 @@
   background: var(--color-accent);
 }
 
-.bar-fallback__fill--highlight {
-  background: var(--color-expense);
-}
-
 .bar-fallback__label {
   font-size: var(--fs-caption);
   color: var(--color-text-3);

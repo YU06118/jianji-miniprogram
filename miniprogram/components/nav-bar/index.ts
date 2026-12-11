@@ -1,4 +1,3 @@
-
 import { exitAndBack } from '../../utils/page-transition';
 
 const PRESS_RELEASE_MS = 120;

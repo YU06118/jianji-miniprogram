@@ -1,4 +1,3 @@
-
 import { toBars } from '../../utils/chart-geometry';
 import { TOKEN_ACCENT, TOKEN_DIVIDER, TOKEN_EXPENSE, TOKEN_TEXT_3 } from '../../utils/tokens';
 import { raf, cancelRaf } from '../../utils/raf';
@@ -8,10 +7,30 @@ interface BarInput {
   value: number;
 }
 
+interface CanvasNode {
+  node: WechatMiniprogram.Canvas;
+  width: number;
+  height: number;
+}
+
+interface FallbackBar {
+  key: string;
+  label: string;
+  heightPercent: number;
+  color: string;
+}
+
 interface ChartBarInstance {
   _rafId?: number;
-  _canvasNode?: { node: WechatMiniprogram.Canvas; width: number; height: number };
+  _canvasNode?: CanvasNode;
+  _retry?: number;
+  _detached?: boolean;
 }
+
+const GRID_RATIOS = [0.25, 0.5, 0.75];
+const PLOT_TOP = 8;
+const LABEL_BAND = 28;
+const MAX_QUERY_RETRY = 3;
 
 Component({
   properties: {
@@ -23,11 +42,11 @@ Component({
     highlightThreshold: { type: Number, value: 0 },
   },
   data: {
-    fallbackBars: [] as Array<{ label: string; heightPercent: number; highlight: boolean }>,
+    fallbackBars: [] as FallbackBar[],
     canvasReady: false,
   },
   observers: {
-    'bars, barColor'(): void {
+    'bars, barColor, highlightColor, labelColor, gridColor, highlightThreshold'(): void {
       this.renderChart();
     },
   },
@@ -36,6 +55,9 @@ Component({
       this.renderChart();
     },
     detached(): void {
+      const self = this as unknown as ChartBarInstance;
+      self._detached = true;
+      self._canvasNode = undefined;
       this.stopAnim();
     },
   },
@@ -56,95 +78,121 @@ Component({
       }
     },
 
+    isHighlight(value: number): boolean {
+      const threshold = this.properties.highlightThreshold;
+      return threshold > 0 && value >= threshold;
+    },
+
     renderChart(): void {
       this.stopAnim();
       const inputs = this.properties.bars as BarInput[];
       const max = Math.max(...inputs.map((i) => i.value), 1);
       this.setData({
-        fallbackBars: inputs.map((i) => ({
-          label: i.label,
-          heightPercent: Math.round((i.value / max) * 100),
-          highlight: this.properties.highlightThreshold > 0 && i.value >= this.properties.highlightThreshold,
+        fallbackBars: inputs.map((item, index) => ({
+          key: `bar-${index}`,
+          label: item.label,
+          heightPercent: Math.max(Math.round((item.value / max) * 100), item.value > 0 ? 2 : 0),
+          color: this.isHighlight(item.value)
+            ? this.properties.highlightColor
+            : this.properties.barColor,
         })),
       });
 
       const self = this as unknown as ChartBarInstance;
-      const paint = (node: { node: WechatMiniprogram.Canvas; width: number; height: number }): void => {
-          const canvas = node.node;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            this.setData({ canvasReady: false });
-            return;
-          }
-          this.setData({ canvasReady: true });
-          const dpr = wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : 1;
-          const width = node.width;
-          const height = node.height;
-          canvas.width = width * dpr;
-          canvas.height = height * dpr;
-          ctx.scale(dpr, dpr);
-
-          const plotTop = 8;
-          const plotHeight = height - 28;
-          const bars = toBars(inputs.map((i) => i.value), inputs.map((i) => i.label), width, plotHeight, 0.5);
-          ctx.clearRect(0, 0, width, height);
-
-          ctx.strokeStyle = this.properties.gridColor;
-          ctx.lineWidth = 1;
-          [0.25, 0.5, 0.75].forEach((p) => {
-            const y = plotTop + plotHeight * p;
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.lineTo(width, y);
-            ctx.stroke();
-          });
-
-          const animate = (progress: number): void => {
-            ctx.clearRect(0, 0, width, height);
-            [0.25, 0.5, 0.75].forEach((p) => {
-              const y = plotTop + plotHeight * p;
-              ctx.beginPath();
-              ctx.moveTo(0, y);
-              ctx.lineTo(width, y);
-              ctx.strokeStyle = this.properties.gridColor;
-              ctx.stroke();
-            });
-            bars.forEach((bar) => {
-              const h = bar.height * progress;
-              const highlight =
-                this.properties.highlightThreshold > 0 && bar.value >= this.properties.highlightThreshold;
-              ctx.fillStyle = highlight ? this.properties.highlightColor : this.properties.barColor;
-              ctx.fillRect(bar.x, plotTop + bar.y + (bar.height - h), bar.width, h);
-              ctx.fillStyle = this.properties.labelColor;
-              ctx.font = '10px sans-serif';
-              ctx.textAlign = 'center';
-              ctx.fillText(bar.label, bar.x + bar.width / 2, height - 6);
-            });
-            if (progress < 1) {
-              self._rafId = raf(() => animate(Math.min(progress + 0.08, 1)));
-            } else {
-              self._rafId = undefined;
-            }
-          };
-          self._rafId = raf(() => animate(0.08));
-      };
-
       if (self._canvasNode) {
-        paint(self._canvasNode);
+        this.paint(self._canvasNode, inputs);
         return;
       }
+      this.queryCanvas();
+    },
+
+    queryCanvas(): void {
+      const self = this as unknown as ChartBarInstance;
       this.createSelectorQuery()
         .select('#bar-canvas')
         .fields({ node: true, size: true })
         .exec((res) => {
-          const node = res[0] as { node: WechatMiniprogram.Canvas; width: number; height: number } | null;
+          if (self._detached) return;
+          const node = res[0] as CanvasNode | null;
           if (!node || !node.node) {
             this.setData({ canvasReady: false });
             return;
           }
+          // 布局未完成时尺寸为 0，不能缓存，稍后重查
+          if (!node.width || !node.height) {
+            const retry = self._retry ?? 0;
+            if (retry < MAX_QUERY_RETRY) {
+              self._retry = retry + 1;
+              wx.nextTick(() => this.queryCanvas());
+              return;
+            }
+            this.setData({ canvasReady: false });
+            return;
+          }
+          self._retry = 0;
           self._canvasNode = node;
-          paint(node);
+          this.paint(node, this.properties.bars as BarInput[]);
         });
+    },
+
+    paint(node: CanvasNode, inputs: BarInput[]): void {
+      const self = this as unknown as ChartBarInstance;
+      const canvas = node.node;
+      const width = node.width;
+      const height = node.height;
+      if (width <= 0 || height <= 0) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        self._canvasNode = undefined;
+        this.setData({ canvasReady: false });
+        return;
+      }
+      this.setData({ canvasReady: true });
+      const dpr = wx.getWindowInfo ? wx.getWindowInfo().pixelRatio : 1;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.scale(dpr, dpr);
+
+      const plotHeight = Math.max(height - LABEL_BAND, 1);
+      const bars = toBars(
+        inputs.map((i) => i.value),
+        inputs.map((i) => i.label),
+        width,
+        plotHeight,
+        0.5
+      );
+      const gridColor = this.properties.gridColor;
+      const labelColor = this.properties.labelColor;
+
+      const animate = (progress: number): void => {
+        ctx.clearRect(0, 0, width, height);
+        ctx.strokeStyle = gridColor;
+        ctx.lineWidth = 1;
+        GRID_RATIOS.forEach((p) => {
+          const y = PLOT_TOP + plotHeight * p;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+          ctx.stroke();
+        });
+        ctx.textAlign = 'center';
+        ctx.font = '10px sans-serif';
+        bars.forEach((bar) => {
+          const h = bar.height * progress;
+          ctx.fillStyle = this.isHighlight(bar.value)
+            ? this.properties.highlightColor
+            : this.properties.barColor;
+          ctx.fillRect(bar.x, PLOT_TOP + bar.y + (bar.height - h), bar.width, h);
+          ctx.fillStyle = labelColor;
+          ctx.fillText(bar.label, bar.x + bar.width / 2, height - 6);
+        });
+        if (progress < 1) {
+          self._rafId = raf(() => animate(Math.min(progress + 0.08, 1)));
+        } else {
+          self._rafId = undefined;
+        }
+      };
+      self._rafId = raf(() => animate(0.08));
     },
   },
 });

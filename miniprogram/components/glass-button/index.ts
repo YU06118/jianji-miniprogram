@@ -1,4 +1,3 @@
-
 const PRESS_RELEASE_MS = 120;
 
 interface GlassButtonInstance {
@@ -11,7 +10,6 @@ Component({
     disabled: { type: Boolean, value: false },
     block: { type: Boolean, value: false },
     loading: { type: Boolean, value: false },
-    openType: { type: String, value: '' },
   },
 
   data: {

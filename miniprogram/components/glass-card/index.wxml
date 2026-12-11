@@ -1,7 +1,3 @@
-<view
-  class="glass-card {{padded ? 'glass-card--padded' : ''}} {{interactive ? 'glass-card--interactive' : ''}} {{extClass}}"
-  bindtap="onTap"
->
-  <view class="glass-card__noise" wx:if="{{false}}" />
+<view class="glass-card {{padded ? 'glass-card--padded' : ''}} {{extClass}}">
   <slot />
 </view>

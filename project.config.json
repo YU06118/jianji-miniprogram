@@ -17,6 +17,10 @@
       {
         "value": "jest.config.js",
         "type": "file"
+      },
+      {
+        "value": "miniprogram-1",
+        "type": "folder"
       }
     ],
     "include": []
@@ -51,7 +55,7 @@
     }
   },
   "compileType": "miniprogram",
-  "libVersion": "2.30.0",
+  "libVersion": "2.32.3",
   "appid": "wx7e44ad0c1a857e87",
   "projectname": "简记",
   "miniprogramRoot": "miniprogram/",

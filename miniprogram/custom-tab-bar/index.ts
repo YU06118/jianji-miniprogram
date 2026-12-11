@@ -1,4 +1,3 @@
-
 const PRESS_RELEASE_DELAY_MS = 180;
 const TAB_SWITCH_DELAY_MS = 160;
 
@@ -12,6 +11,7 @@ interface TabBarData {
   selected: number;
   fallback: boolean;
   pressedIndex: number;
+  indicatorWidth: number;
   list: TabItem[];
 }
 
@@ -25,16 +25,19 @@ function ext(instance: unknown): TabBarInstance {
   return instance as TabBarInstance;
 }
 
+const TABS: TabItem[] = [
+  { pagePath: '/pages/index/index', text: '首页', icon: '⌂' },
+  { pagePath: '/pages/stats/index', text: '统计', icon: '◔' },
+  { pagePath: '/pages/mine/index', text: '我的', icon: '○' },
+];
+
 Component({
   data: {
     selected: 0,
     fallback: false,
     pressedIndex: -1,
-    list: [
-      { pagePath: '/pages/index/index', text: '首页', icon: '⌂' },
-      { pagePath: '/pages/stats/index', text: '统计', icon: '◔' },
-      { pagePath: '/pages/mine/index', text: '我的', icon: '○' },
-    ] as TabItem[],
+    indicatorWidth: TABS.length > 0 ? 100 / TABS.length : 100,
+    list: TABS,
   } as TabBarData,
   lifetimes: {
     created(): void {
@@ -43,11 +46,15 @@ Component({
       s._switchTimer = undefined;
     },
     attached(): void {
-      const app = getApp<{ globalData?: { compat?: { glassSupported?: boolean } | null } | undefined }>();
+      const app = getApp<{
+        globalData?: { compat?: { glassSupported?: boolean } | null } | undefined;
+      }>();
       const supported = app.globalData?.compat?.glassSupported;
-      if (supported === false) {
-        this.setData({ fallback: true });
-      }
+      const count = this.data.list.length;
+      this.setData({
+        fallback: supported === false,
+        indicatorWidth: count > 0 ? 100 / count : 100,
+      });
     },
     detached(): void {
       const s = ext(this);
@@ -65,13 +72,17 @@ Component({
       this.setData({ pressedIndex: event.currentTarget.dataset.index });
     },
 
-    onTouchEnd(): void {
+    scheduleRelease(): void {
       const s = ext(this);
       if (s._pressReleaseTimer !== undefined) clearTimeout(s._pressReleaseTimer);
       s._pressReleaseTimer = setTimeout(() => {
         s._pressReleaseTimer = undefined;
         s.setData({ pressedIndex: -1 });
       }, PRESS_RELEASE_DELAY_MS);
+    },
+
+    onTouchEnd(): void {
+      this.scheduleRelease();
     },
 
     onTouchCancel(): void {
@@ -83,9 +94,17 @@ Component({
 
     onTap(event: { currentTarget: { dataset: { index: number; path: string } } }): void {
       const { index, path } = event.currentTarget.dataset;
-      if (index === this.data.selected) return; 
       const s = ext(this);
-      if (s._switchTimer !== undefined) clearTimeout(s._switchTimer);
+      if (s._switchTimer !== undefined) {
+        clearTimeout(s._switchTimer);
+        s._switchTimer = undefined;
+      }
+      if (index === this.data.selected) {
+        this.setData({ pressedIndex: index });
+        this.scheduleRelease();
+        wx.pageScrollTo({ scrollTop: 0, duration: 200, fail: () => undefined });
+        return;
+      }
       s._switchTimer = setTimeout(() => {
         s._switchTimer = undefined;
         const app = getApp<{ globalData?: { lastTabSwitchAt?: number } }>();
@@ -95,3 +114,5 @@ Component({
     },
   },
 });
+
+export {};

@@ -1,4 +1,3 @@
-
 const PRESS_RELEASE_MS = 120;
 
 interface GlassCellInstance {
@@ -13,7 +12,6 @@ Component({
     arrow: { type: Boolean, value: true },
     value: { type: String, value: '' },
     danger: { type: Boolean, value: false },
-    useSlot: { type: Boolean, value: false },
   },
 
   data: {

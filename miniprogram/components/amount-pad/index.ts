@@ -1,4 +1,3 @@
-
 const PRESS_RELEASE_MS = 120;
 
 interface AmountPadInstance {

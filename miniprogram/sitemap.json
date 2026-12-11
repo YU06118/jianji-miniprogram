@@ -6,6 +6,14 @@
       "page": "pages/about/index"
     },
     {
+      "action": "allow",
+      "page": "pages/privacy/index"
+    },
+    {
+      "action": "allow",
+      "page": "pages/terms/index"
+    },
+    {
       "action": "disallow",
       "page": "*"
     }

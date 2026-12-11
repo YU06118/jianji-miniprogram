@@ -41,7 +41,7 @@ scroll-view {
   z-index: var(--z-content);
   padding: var(--page-gutter);
   padding-top: var(--nav-safe-top, calc(env(safe-area-inset-top) + var(--sp-4)));
-  padding-bottom: calc(var(--size-tabbar-h) + var(--sp-7));
+  padding-bottom: calc(var(--size-tabbar-h) + var(--sp-7) + env(safe-area-inset-bottom));
 }
 
 .sign-income::before {

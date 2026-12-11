@@ -7,12 +7,12 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:coverage": "jest --coverage",
-    "lint": "eslint \"miniprogram/**/*.ts\"",
-    "format:check": "prettier --check \"miniprogram/**/*.{ts,json}\"",
-    "format": "prettier --write \"miniprogram/**/*.{ts,json}\"",
-    "check": "npm run typecheck && npm run lint && npm run test",
+    "lint": "eslint \"miniprogram/**/*.ts\" \"cloudfunctions/**/*.js\" \"scripts/**/*.js\"",
+    "format:check": "prettier --check --end-of-line auto \"miniprogram/**/*.{ts,json}\"",
+    "format": "prettier --write --end-of-line auto \"miniprogram/**/*.{ts,json}\"",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run format:check",
     "verify:static": "node scripts/verify-static.js",
-    "verify:all": "npm run verify:static && npm run typecheck && npm run lint && npm run test -- --runInBand"
+    "verify:all": "npm run verify:static && npm run typecheck && npm run lint && npm run test -- --runInBand && npm run format:check"
   },
   "devDependencies": {
     "@types/jest": "^29.5.12",

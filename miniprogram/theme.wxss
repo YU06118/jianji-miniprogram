@@ -51,6 +51,7 @@ page,
 
   --fs-amount-lg: 40px;
   --fs-amount-md: 34px;
+  --fs-title-lg: 26px;
   --fs-title: 20px;
   --fs-body: 15px;
   --fs-caption: 12px;

@@ -38,29 +38,10 @@
   pointer-events: none;
 }
 
-.glass-card__noise {
-  position: absolute;
-  inset: 0;
-  opacity: var(--noise-opacity);
-  background-image: var(--texture-noise);
-  pointer-events: none;
-}
-
 .glass--fallback .glass-card {
   background: var(--color-glass-fallback);
 }
 
 .glass--fallback .glass-card::before {
   display: none;
-}
-
-.glass-card--interactive {
-  transition:
-    transform var(--dur-short) var(--ease-standard),
-    opacity var(--dur-short) var(--ease-standard);
-}
-
-.glass-card--interactive:active {
-  transform: scale(var(--scale-press));
-  opacity: 0.9;
 }

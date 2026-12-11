@@ -1,3 +1,16 @@
 <view class="donut-wrap">
-  <canvas type="2d" id="donut-canvas" class="donut-canvas" />
+  <canvas wx:if="{{canvasReady}}" type="2d" id="donut-canvas" class="donut-canvas" />
+  <view wx:else class="donut-fallback">
+    <view class="donut-fallback__center">
+      <view class="donut-fallback__label">{{centerLabel}}</view>
+      <view class="donut-fallback__value">{{centerValue}}</view>
+    </view>
+    <view wx:for="{{fallbackSegments}}" wx:key="key" class="donut-fallback__row">
+      <text class="donut-fallback__name">{{item.label}}</text>
+      <view class="donut-fallback__track">
+        <view class="donut-fallback__fill" style="width: {{item.percent}}%; background: {{item.color}}" />
+      </view>
+      <text class="donut-fallback__percent">{{item.percent}}%</text>
+    </view>
+  </view>
 </view>

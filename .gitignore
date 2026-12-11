@@ -25,5 +25,9 @@ project.private.config.json
 # Logs
 *.log
 
+# 本地测试产物（不要入库）
+.jest-cache*/
+coverage/
+
 # Legacy WeChat DevTools scaffold (not part of this project)
 miniprogram-1/

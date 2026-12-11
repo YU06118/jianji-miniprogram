@@ -12,10 +12,6 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "baseUrl": ".",
-    "paths": {
-      "@/*": ["miniprogram/*"]
-    },
     "types": ["jest", "miniprogram-api-typings"]
   },
   "include": ["miniprogram/**/*.ts"],

@@ -20,7 +20,10 @@
   right: 0;
   bottom: 0;
   max-height: 88vh;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: var(--sp-4) var(--page-gutter) calc(var(--sp-5) + env(safe-area-inset-bottom));
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   background: var(--color-glass-fallback);
@@ -44,6 +47,14 @@
   height: 1px;
   background: linear-gradient(90deg, var(--color-transparent), var(--color-glass-highlight), var(--color-transparent));
   pointer-events: none;
+}
+
+.sheet-root--cover .sheet-panel {
+  max-height: 92vh;
+}
+
+.sheet-root--merge .sheet-panel {
+  max-height: 76vh;
 }
 
 .sheet-root--active .sheet-mask {

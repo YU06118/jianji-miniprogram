@@ -1,6 +1,6 @@
-<view wx:if="{{visible}}" class="sheet-root sheet-root--{{mode}} {{animating ? 'sheet-root--active' : ''}}" catchtouchmove="onSheetTap">
-  <view class="sheet-mask" bindtap="onMaskTap" />
-  <view class="sheet-panel" bindtap="onSheetTap">
+<view wx:if="{{visible}}" class="sheet-root sheet-root--{{mode}} {{animating ? 'sheet-root--active' : ''}}">
+  <view class="sheet-mask" bindtap="onMaskTap" catchtouchmove="onPreventMove" />
+  <view class="sheet-panel">
     <view wx:if="{{handle}}" class="sheet-handle" />
     <view wx:if="{{title}}" class="sheet-title">{{title}}</view>
     <slot />

@@ -1,13 +1,10 @@
 <view class="bar-wrap">
   <view wx:if="{{!canvasReady}}" class="bar-fallback">
-    <view wx:for="{{fallbackBars}}" wx:key="label" class="bar-fallback__col">
+    <view wx:for="{{fallbackBars}}" wx:key="key" class="bar-fallback__col">
       <view class="bar-fallback__track">
-        <view
-          class="bar-fallback__fill {{item.highlight ? 'bar-fallback__fill--highlight' : ''}}"
-          style="height: {{item.heightPercent}}%"
-        />
+        <view class="bar-fallback__fill" style="height: {{item.heightPercent}}%; background: {{item.color}}" />
       </view>
-      <view class="bar-fallback__label">{{item.label}}</view>
+      <view class="bar-fallback__label" style="color: {{labelColor}}">{{item.label}}</view>
     </view>
   </view>
   <canvas type="2d" id="bar-canvas" class="bar-canvas {{canvasReady ? '' : 'bar-canvas--hidden'}}" />

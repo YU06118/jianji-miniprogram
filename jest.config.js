@@ -12,12 +12,17 @@ module.exports = {
       },
     ],
   },
-  moduleNameMapper: {
-    '^@/(.*)$': '<rootDir>/miniprogram/$1',
-  },
   collectCoverageFrom: [
     'miniprogram/utils/**/*.ts',
     'miniprogram/services/**/*.ts',
     '!miniprogram/**/__tests__/**',
   ],
+  coverageThreshold: {
+    global: {
+      statements: 70,
+      branches: 62,
+      functions: 55,
+      lines: 70,
+    },
+  },
 };

@@ -12,7 +12,6 @@
   </view>
   <view class="glass-cell__right">
     <text wx:if="{{value}}" class="glass-cell__value">{{value}}</text>
-    <slot wx:if="{{useSlot}}" name="right" />
     <view wx:if="{{arrow}}" class="glass-cell__arrow" />
   </view>
 </view>
