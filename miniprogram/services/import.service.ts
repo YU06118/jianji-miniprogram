@@ -1,4 +1,3 @@
-
 import type { Account, BillRecord, Budget } from '../types';
 import { isValidDate } from '../utils/date';
 
@@ -57,7 +56,8 @@ export function validateImport(input: unknown): ImportValidateResult {
   records.forEach((r, i) => {
     if (!r || typeof r._id !== 'string' || r._id === '') errors.push(`records[${i}] 缺少 _id`);
     if (r && r.type !== 'income' && r.type !== 'expense') errors.push(`records[${i}].type 非法`);
-    if (r && !Number.isSafeInteger(r.amountInCents)) errors.push(`records[${i}].amountInCents 非法`);
+    if (r && !Number.isSafeInteger(r.amountInCents))
+      errors.push(`records[${i}].amountInCents 非法`);
     if (r && typeof r.date !== 'string') errors.push(`records[${i}].date 非法`);
     else if (r && !isValidDate(r.date)) errors.push(`records[${i}].date 不是合法日期`);
     if (r && !Array.isArray(r.images)) errors.push(`records[${i}].images 非法`);
@@ -67,11 +67,13 @@ export function validateImport(input: unknown): ImportValidateResult {
     }
   });
 
+  // 预算只校验 month/amount；isDeleted、毫秒时间戳等新字段允许缺失，由 migratePayload 补齐
   budgets.forEach((b, i) => {
     if (!b || typeof b.month !== 'string' || !/^\d{4}-\d{2}$/.test(b.month)) {
       errors.push(`budgets[${i}].month 非法`);
     }
-    if (b && !Number.isSafeInteger(b.amountInCents)) errors.push(`budgets[${i}].amountInCents 非法`);
+    if (b && !Number.isSafeInteger(b.amountInCents))
+      errors.push(`budgets[${i}].amountInCents 非法`);
   });
 
   return {
@@ -87,7 +89,7 @@ export function buildExportPayload(
   accounts: Account[],
   records: BillRecord[],
   budgets: Budget[],
-  schemaVersion: number,
+  schemaVersion: number
 ): ImportPayload {
   return { schemaVersion, accounts, records, budgets };
 }

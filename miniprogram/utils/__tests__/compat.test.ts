@@ -1,4 +1,3 @@
-
 import { compareVersion, supportsBackdropFilter, supportsPrivacyApi } from '../compat';
 
 describe('compareVersion', () => {

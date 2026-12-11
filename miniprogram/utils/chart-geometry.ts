@@ -1,4 +1,3 @@
-
 export interface DonutSegment {
   startAngle: number;
   endAngle: number;
@@ -11,7 +10,7 @@ export interface DonutSegment {
 export const DONUT_START = -Math.PI / 2;
 
 export function toDonutSegments(
-  items: Array<{ value: number; color: string; label: string }>,
+  items: Array<{ value: number; color: string; label: string }>
 ): DonutSegment[] {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   if (total <= 0) return [];
@@ -20,8 +19,16 @@ export function toDonutSegments(
   items.forEach((item, index) => {
     const ratio = item.value / total;
     const startAngle = cursor;
-    const endAngle = index === items.length - 1 ? DONUT_START + Math.PI * 2 : cursor + ratio * Math.PI * 2;
-    segments.push({ startAngle, endAngle, ratio, value: item.value, color: item.color, label: item.label });
+    const endAngle =
+      index === items.length - 1 ? DONUT_START + Math.PI * 2 : cursor + ratio * Math.PI * 2;
+    segments.push({
+      startAngle,
+      endAngle,
+      ratio,
+      value: item.value,
+      color: item.color,
+      label: item.label,
+    });
     cursor = endAngle;
   });
   return segments;
@@ -41,7 +48,7 @@ export function toBars(
   labels: string[],
   plotWidth: number,
   plotHeight: number,
-  barRatio = 0.5,
+  barRatio = 0.5
 ): BarDatum[] {
   if (values.length === 0) return [];
   const max = Math.max(...values, 1);
@@ -55,6 +62,11 @@ export function toBars(
   });
 }
 
-export function polarToXY(cx: number, cy: number, radius: number, angle: number): { x: number; y: number } {
+export function polarToXY(
+  cx: number,
+  cy: number,
+  radius: number,
+  angle: number
+): { x: number; y: number } {
   return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
 }

@@ -1,4 +1,3 @@
-
 import type { CompatInfo } from '../../types';
 import { getThemeBootstrap } from '../../utils/nav';
 import { playPageEnter } from '../../utils/page-transition';
@@ -20,6 +19,6 @@ Page({
 
   onLoad(): void {
     this.setData(getThemeBootstrap());
-    playPageEnter(this); 
+    playPageEnter(this);
   },
 });

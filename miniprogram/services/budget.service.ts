@@ -1,21 +1,30 @@
-
 import type { Account, BillRecord, Budget } from '../types';
 import { monthOfDate } from '../utils/date';
-import { loadBudgets, saveBudgets } from '../utils/storage';
+import { loadBudgets, readAllBudgets, saveBudgets } from '../utils/storage';
 import { createId } from '../utils/id';
 
 export const WARNING_RATIO = 0.8;
 
-export function upsertBudget(month: string, accountId: string | null, amountInCents: number): Budget {
+function findSameSpot(budgets: Budget[], month: string, accountId: string | null): number {
+  return budgets.findIndex((b) => b.month === month && b.accountId === accountId);
+}
+
+export function upsertBudget(
+  month: string,
+  accountId: string | null,
+  amountInCents: number
+): Budget {
   if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('月份格式非法');
   if (!Number.isSafeInteger(amountInCents) || amountInCents < 0) {
     throw new Error('预算金额必须为非负整数分');
   }
-  const all = loadBudgets();
-  const idx = all.findIndex((b) => b.month === month && b.accountId === accountId);
-  const now = new Date().toISOString();
+  const all = readAllBudgets();
+  const idx = findSameSpot(all, month, accountId);
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
   if (idx >= 0) {
-    all[idx] = { ...all[idx], amountInCents, updatedAt: now };
+    // 同月同分类的墓碑原地复活，不新增第二条文档
+    all[idx] = { ...all[idx], amountInCents, isDeleted: false, updatedAt: now, updatedAtMs: nowMs };
     saveBudgets(all);
     return all[idx];
   }
@@ -24,18 +33,29 @@ export function upsertBudget(month: string, accountId: string | null, amountInCe
     month,
     accountId,
     amountInCents,
+    isDeleted: false,
     createdAt: now,
     updatedAt: now,
+    createdAtMs: nowMs,
+    updatedAtMs: nowMs,
   };
   saveBudgets([...all, budget]);
   return budget;
 }
 
 export function removeBudget(month: string, accountId: string | null): boolean {
-  const all = loadBudgets();
-  const next = all.filter((b) => !(b.month === month && b.accountId === accountId));
-  if (next.length === all.length) return false;
-  saveBudgets(next);
+  const all = readAllBudgets();
+  const idx = findSameSpot(all, month, accountId);
+  if (idx < 0 || all[idx].isDeleted) return false;
+  // 打墓碑：云同步需要看到「删除」这条变更，否则远端会把它合并回来
+  const nowMs = Date.now();
+  all[idx] = {
+    ...all[idx],
+    isDeleted: true,
+    updatedAt: new Date(nowMs).toISOString(),
+    updatedAtMs: nowMs,
+  };
+  saveBudgets(all);
   return true;
 }
 
@@ -63,10 +83,12 @@ export function computeProgress(
   month: string,
   records: BillRecord[],
   accounts: Account[],
-  budgets: Budget[],
+  budgets: Budget[]
 ): BudgetProgress[] {
-  const monthBudgets = budgets.filter((b) => b.month === month);
-  const spent = records.filter((r) => !r.isDeleted && r.type === 'expense' && monthOfDate(r.date) === month);
+  const monthBudgets = budgets.filter((b) => b.month === month && !b.isDeleted);
+  const spent = records.filter(
+    (r) => !r.isDeleted && r.type === 'expense' && monthOfDate(r.date) === month
+  );
   const accountMap = new Map(accounts.filter((a) => !a.isDeleted).map((a) => [a._id, a]));
   const totalSpent = spent.reduce((sum, r) => sum + r.amountInCents, 0);
 
@@ -74,7 +96,9 @@ export function computeProgress(
     const isTotal = b.accountId === null;
     const spentInCents = isTotal
       ? totalSpent
-      : spent.filter((r) => r.accountId === b.accountId).reduce((sum, r) => sum + r.amountInCents, 0);
+      : spent
+          .filter((r) => r.accountId === b.accountId)
+          .reduce((sum, r) => sum + r.amountInCents, 0);
     const ratio = b.amountInCents > 0 ? spentInCents / b.amountInCents : 0;
     const acc = b.accountId ? accountMap.get(b.accountId) : undefined;
     return {

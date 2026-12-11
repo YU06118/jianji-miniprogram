@@ -1,12 +1,12 @@
-
 import type { CompatInfo } from '../../types';
 import { summarizeMonth, categoryRatios, monthlyTrend } from '../../services/stats.service';
 import { queryRecords } from '../../services/record.service';
 import { listAccounts, ensurePresetAccounts } from '../../services/category.service';
 import { computeProgress, budgetsOfMonth } from '../../services/budget.service';
 import type { BudgetProgress } from '../../services/budget.service';
+import { readAllRecords } from '../../utils/storage';
 import { monthOf, shiftMonth } from '../../utils/date';
-import { getThemeBootstrap, isRecentTabSwitch } from '../../utils/nav';
+import { getThemeBootstrap } from '../../utils/nav';
 import { playTabEnter } from '../../utils/page-transition';
 import { formatYuan, ratioOf } from '../../utils/money';
 import { TOKEN_ACCENT, TOKEN_EXPENSE } from '../../utils/tokens';
@@ -54,6 +54,7 @@ Page({
     barHighlightColor: TOKEN_EXPENSE,
     progresses: [] as ProgressView[],
     hasBudget: false,
+    hasExpense: false,
     empty: true,
   },
 
@@ -72,17 +73,26 @@ Page({
       if (tabBar) tabBar.setData({ selected: 1 });
     }
     playTabEnter(this);
-    if (this.data.currentMonth && !isRecentTabSwitch()) this.refresh();
+    const self = this as unknown as { _firstShowDone?: boolean };
+    if (!self._firstShowDone) {
+      self._firstShowDone = true;
+      return;
+    }
+    if (this.data.currentMonth) this.refresh();
   },
 
   refresh(): void {
     const month = this.data.currentMonth;
-    const all = queryRecords({ month, page: 0, pageSize: Number.MAX_SAFE_INTEGER });
+    const monthRecords = queryRecords({ month, page: 0, pageSize: Number.MAX_SAFE_INTEGER });
     const accounts = listAccounts();
-    const summary = summarizeMonth(all, month);
+    const summary = summarizeMonth(monthRecords, month);
 
-    const ratios = categoryRatios(all, accounts, month, 'expense');
-    const segmentViews: SegmentView[] = ratios.map((r) => ({ value: r.amountInCents, color: r.color, label: r.name }));
+    const ratios = categoryRatios(monthRecords, accounts, month, 'expense');
+    const segmentViews: SegmentView[] = ratios.map((r) => ({
+      value: r.amountInCents,
+      color: r.color,
+      label: r.name,
+    }));
     const ratioViews: RatioView[] = ratios.map((r) => ({
       name: r.name,
       color: r.color,
@@ -90,15 +100,14 @@ Page({
       percent: Math.round(r.ratio * 100),
     }));
 
-    const trend = monthlyTrend(all, month, 6);
+    const trend = monthlyTrend(readAllRecords(), month, 6);
     const barData = trend.map((t) => ({
       label: `${t.month.slice(5)}月`,
       value: t.expenseInCents,
     }));
 
-
     const budgets = budgetsOfMonth(month);
-    const progress: BudgetProgress[] = computeProgress(month, all, accounts, budgets);
+    const progress: BudgetProgress[] = computeProgress(month, monthRecords, accounts, budgets);
     const progressViews: ProgressView[] = progress.map((p) => ({
       name: p.name,
       color: p.color || TOKEN_ACCENT,
@@ -120,7 +129,8 @@ Page({
       barData,
       progresses: progressViews,
       hasBudget: progressViews.length > 0,
-      empty: all.length === 0,
+      hasExpense: monthRecords.some((r) => r.type === 'expense'),
+      empty: monthRecords.length === 0,
     });
   },
 

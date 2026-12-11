@@ -1,11 +1,9 @@
-
 import { buildExportPayload, validateImport } from './import.service';
-import { migratePayload } from '../utils/migration';
-import { CURRENT_SCHEMA_VERSION } from '../utils/migration';
+import { CURRENT_SCHEMA_VERSION, migratePayload, normalizeBudgets } from '../utils/migration';
 import {
   readAllRecords,
   readAllAccounts,
-  loadBudgets,
+  readAllBudgets,
   saveRecords,
   saveAccounts,
   saveBudgets,
@@ -22,8 +20,8 @@ export function buildExportFromStorage(): ReturnType<typeof buildExportPayload> 
   return buildExportPayload(
     readAllAccounts(),
     readAllRecords(),
-    loadBudgets(),
-    CURRENT_SCHEMA_VERSION,
+    readAllBudgets(),
+    CURRENT_SCHEMA_VERSION
   );
 }
 
@@ -119,12 +117,13 @@ export function applyImport(result: ReturnType<typeof validateImport>): boolean 
   const backup = {
     accounts: readAllAccounts(),
     records: readAllRecords(),
-    budgets: loadBudgets(),
+    budgets: readAllBudgets(),
   };
   try {
     saveAccounts(result.accounts);
     saveRecords(result.records);
-    saveBudgets(result.budgets);
+    // 旧备份可能没有墓碑字段，落盘前补齐，避免读回时被当成硬删除
+    saveBudgets(normalizeBudgets(result.budgets));
     return true;
   } catch (error) {
     reportError('applyImport', error);

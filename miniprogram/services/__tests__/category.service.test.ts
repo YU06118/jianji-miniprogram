@@ -1,5 +1,4 @@
-
-import { setStorageAdapter, STORAGE_KEYS } from '../../utils/storage';
+import { setStorageAdapter, STORAGE_KEYS, readAllAccounts } from '../../utils/storage';
 import type { StorageAdapter } from '../../utils/storage';
 import {
   buildPresetAccounts,
@@ -9,6 +8,7 @@ import {
   reorderAccounts,
   listAccounts,
 } from '../category.service';
+import type { Account } from '../../types';
 
 function memoryAdapter(): StorageAdapter {
   const data = new Map<string, string>();
@@ -28,6 +28,12 @@ describe('category.service', () => {
     adapter.setItem(STORAGE_KEYS.accounts, '[]');
   });
 
+  function seedPresets(updatedAt = '2020-01-01T00:00:00.000Z'): Account[] {
+    const presets = buildPresetAccounts(updatedAt);
+    adapter.setItem(STORAGE_KEYS.accounts, JSON.stringify(presets));
+    return presets;
+  }
+
   it('预设 8 项分类，6 支出 2 收入（按 Q7）', () => {
     const presets = buildPresetAccounts();
     expect(presets).toHaveLength(8);
@@ -39,7 +45,14 @@ describe('category.service', () => {
   it('Q7 固化名称清单：餐饮/交通/购物/居住/娱乐/医疗（支出）+ 工资/理财（收入）', () => {
     const presets = buildPresetAccounts();
     expect(presets.map((a) => a.name)).toEqual([
-      '餐饮', '交通', '购物', '居住', '娱乐', '医疗', '工资', '理财',
+      '餐饮',
+      '交通',
+      '购物',
+      '居住',
+      '娱乐',
+      '医疗',
+      '工资',
+      '理财',
     ]);
     expect(presets.slice(0, 6).every((a) => a.type === 'expense')).toBe(true);
     expect(presets.slice(6).every((a) => a.type === 'income')).toBe(true);
@@ -67,8 +80,10 @@ describe('category.service', () => {
     const gym = listAccounts().find((a) => a.name === '健身')!;
     expect(deleteAccount(pets._id)).toBe(true);
     expect(deleteAccount(gym._id)).toBe(true);
-    expect(deleteAccount(pets._id)).toBe(false); 
-    const stored = JSON.parse(adapter.getItem(STORAGE_KEYS.accounts) ?? '[]') as Array<{ isDeleted: boolean }>;
+    expect(deleteAccount(pets._id)).toBe(false);
+    const stored = JSON.parse(adapter.getItem(STORAGE_KEYS.accounts) ?? '[]') as Array<{
+      isDeleted: boolean;
+    }>;
     expect(stored.filter((a) => a.isDeleted)).toHaveLength(2);
     expect(listAccounts().some((a) => a.name === '宠物')).toBe(false);
     expect(listAccounts().some((a) => a.name === '健身')).toBe(false);
@@ -79,10 +94,86 @@ describe('category.service', () => {
     expect(deleteAccount(presets[0]._id)).toBe(false);
   });
 
-  it('排序写回 sortOrder', () => {
-    const presets = ensurePresetAccounts();
-    const reversed = presets.map((a) => a._id).reverse();
-    reorderAccounts(reversed);
-    expect(listAccounts()[0]._id).toBe(reversed[0]);
+  it('同类型重排写回 sortOrder，跨类型不踩号（P2-7）', () => {
+    const presets = seedPresets();
+    const expenseIds = presets
+      .filter((a) => a.type === 'expense')
+      .map((a) => a._id)
+      .reverse();
+    reorderAccounts(expenseIds);
+
+    expect(listAccounts('expense').map((a) => a.name)).toEqual([
+      '医疗',
+      '娱乐',
+      '居住',
+      '购物',
+      '交通',
+      '餐饮',
+    ]);
+    expect(listAccounts('income').map((a) => a.name)).toEqual(['工资', '理财']);
+    expect(listAccounts().map((a) => a.name)).toEqual([
+      '医疗',
+      '娱乐',
+      '居住',
+      '购物',
+      '交通',
+      '餐饮',
+      '工资',
+      '理财',
+    ]);
+  });
+
+  it('重排后全局 sortOrder 唯一且升序', () => {
+    const presets = seedPresets();
+    reorderAccounts(
+      presets
+        .filter((a) => a.type === 'income')
+        .map((a) => a._id)
+        .reverse()
+    );
+    reorderAccounts(
+      presets
+        .filter((a) => a.type === 'expense')
+        .map((a) => a._id)
+        .reverse()
+    );
+
+    const orders = listAccounts().map((a) => a.sortOrder);
+    expect(new Set(orders).size).toBe(orders.length);
+    expect(orders).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('只有 sortOrder 变化的账号更新 updatedAt（云同步才知道顺序变了）', () => {
+    const seeded = seedPresets();
+    reorderAccounts(
+      seeded
+        .filter((a) => a.type === 'expense')
+        .map((a) => a._id)
+        .reverse()
+    );
+
+    const after = new Map(readAllAccounts().map((a) => [a._id, a]));
+    const changed = seeded.filter((a) => after.get(a._id)!.sortOrder !== a.sortOrder);
+    const untouched = seeded.filter((a) => after.get(a._id)!.sortOrder === a.sortOrder);
+    expect(changed.length).toBeGreaterThan(0);
+    expect(untouched.length).toBeGreaterThan(0);
+    changed.forEach((a) => expect(after.get(a._id)!.updatedAt).not.toBe(a.updatedAt));
+    untouched.forEach((a) => expect(after.get(a._id)!.updatedAt).toBe(a.updatedAt));
+  });
+
+  it('忽略未知 id 与墓碑 id，不影响未删除账号的顺序', () => {
+    const presets = seedPresets();
+    const pets = createAccount({ name: '宠物', type: 'expense', icon: '🐱', color: '#8B7BE8' });
+    deleteAccount(pets._id);
+    const expenseIds = presets.filter((a) => a.type === 'expense').map((a) => a._id);
+
+    reorderAccounts(['ghost-id', pets._id, ...expenseIds]);
+
+    const orders = readAllAccounts()
+      .filter((a) => !a.isDeleted)
+      .map((a) => a.sortOrder)
+      .sort((a, b) => a - b);
+    expect(orders).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(listAccounts().some((a) => a.name === '宠物')).toBe(false);
   });
 });

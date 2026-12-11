@@ -1,9 +1,9 @@
-
 export interface KeypadState {
   display: string;
   hasDot: boolean;
   decimalDigits: number;
   integerDigits: number;
+  pristine: boolean;
 }
 
 export const EMPTY_KEYPAD: KeypadState = {
@@ -11,55 +11,60 @@ export const EMPTY_KEYPAD: KeypadState = {
   hasDot: false,
   decimalDigits: 0,
   integerDigits: 1,
+  pristine: true,
 };
+
+function fromDisplay(display: string): KeypadState {
+  const hasDot = display.includes('.');
+  const parts = display.split('.');
+  return {
+    display,
+    hasDot,
+    decimalDigits: hasDot ? parts[1].length : 0,
+    integerDigits: hasDot ? parts[0].length : display.length,
+    pristine: false,
+  };
+}
 
 export function pressKey(state: KeypadState, key: string): KeypadState {
   if (key === 'backspace') {
-    if (state.display === '0') return { ...EMPTY_KEYPAD };
     const next = state.display.slice(0, -1);
-    if (next === '' || next === '0') return { ...EMPTY_KEYPAD };
-    const hasDot = next.includes('.');
-    const decimalDigits = hasDot ? next.split('.')[1].length : 0;
-    const integerDigits = hasDot ? next.split('.')[0].length : next.length;
-    return { display: next, hasDot, decimalDigits, integerDigits };
+    if (next === '' || next === '0') return { ...EMPTY_KEYPAD, pristine: false };
+    return fromDisplay(next);
   }
+
+  if (!/^\d$/.test(key) && key !== '.') return state;
+
+  // 预置值（如回填的 1500.00）不算用户输入，数字键与小数点从空态重新开始
+  const base: KeypadState = state.pristine ? { ...EMPTY_KEYPAD, pristine: false } : state;
 
   if (key === '.') {
-    if (state.hasDot) return state;
-    return { ...state, display: `${state.display}.`, hasDot: true };
+    if (base.hasDot) return base;
+    return { ...base, display: `${base.display}.`, hasDot: true };
   }
 
-  if (!/^\d$/.test(key)) return state;
-
-  if (state.hasDot) {
-    if (state.decimalDigits >= 2) return state;
+  if (base.hasDot) {
+    if (base.decimalDigits >= 2) return base;
     return {
-      ...state,
-      display: `${state.display}${key}`,
-      decimalDigits: state.decimalDigits + 1,
+      ...base,
+      display: `${base.display}${key}`,
+      decimalDigits: base.decimalDigits + 1,
     };
   }
 
-  if (state.display === '0') {
-
-    return { ...state, display: key, integerDigits: 1 };
+  if (base.display === '0') {
+    return { ...base, display: key, integerDigits: 1 };
   }
-  if (state.integerDigits >= 9) return state;
+  if (base.integerDigits >= 9) return base;
   return {
-    ...state,
-    display: `${state.display}${key}`,
-    integerDigits: state.integerDigits + 1,
+    ...base,
+    display: `${base.display}${key}`,
+    integerDigits: base.integerDigits + 1,
   };
 }
 
 export function keypadFromString(value: string): KeypadState {
   const clean = /^\d*\.?\d{0,2}$/.test(value) && value !== '' && value !== '.' ? value : '0';
-  const hasDot = clean.includes('.');
-  const parts = clean.split('.');
-  return {
-    display: clean,
-    hasDot,
-    decimalDigits: hasDot ? parts[1].length : 0,
-    integerDigits: hasDot ? parts[0].length : clean.length,
-  };
+  const state = fromDisplay(clean);
+  return { ...state, pristine: true };
 }

@@ -1,5 +1,3 @@
-
-
 export const ErrorCode = {
   NO_FILE: 'NO_FILE',
   UNSUPPORTED_ZIP: 'UNSUPPORTED_ZIP',
@@ -29,7 +27,6 @@ export const FAILURE_COPY: Readonly<Record<ErrorCode, string>> = {
   WRITE_FAILED: '写入失败，已回滚',
   ROLLBACK_FAILED: '回滚失败，请检查账本',
 };
-
 
 export const WECHAT_HEADER_TOKENS: readonly string[] = [
   '交易时间',
@@ -90,30 +87,58 @@ function stripZeroWidth(raw: string): string {
     .replace(/\uFEFF/g, '');
 }
 
-
 export interface CategoryRule {
   id: string;
   exact: readonly string[];
   contains: readonly string[];
 }
 
-export const FALLBACK_CATEGORY_ID = 'acc-mwvg2u9-0-qtmy';
+// 兜底必须是真实存在的预设分类（preset-2 购物）：未命中规则的交易多为一般商户消费，
+// 语义上最接近；此前用的历史账号 ID 不在预设清单里，会归集成「未分类」。
+export const FALLBACK_CATEGORY_ID = 'preset-2';
 
 export const CATEGORY_RULES: readonly CategoryRule[] = [
-  { id: 'preset-0', exact: ['餐饮'], contains: ['餐饮', '食堂', '餐厅', '外卖', '美食', '饭店', '菜馆'] },
-  { id: 'preset-1', exact: ['交通'], contains: ['交通', '公交', '地铁', '打车', '滴滴', '出租', '加油', '停车', '高铁', '火车', '机票'] },
-  { id: 'preset-2', exact: ['购物'], contains: ['购物', '淘宝', '京东', '拼多多', '超市', '商场', '服饰', '女装', '外套'] },
+  {
+    id: 'preset-0',
+    exact: ['餐饮'],
+    contains: ['餐饮', '食堂', '餐厅', '外卖', '美食', '饭店', '菜馆'],
+  },
+  {
+    id: 'preset-1',
+    exact: ['交通'],
+    contains: [
+      '交通',
+      '公交',
+      '地铁',
+      '打车',
+      '滴滴',
+      '出租',
+      '加油',
+      '停车',
+      '高铁',
+      '火车',
+      '机票',
+    ],
+  },
+  {
+    id: 'preset-2',
+    exact: ['购物'],
+    contains: ['购物', '淘宝', '京东', '拼多多', '超市', '商场', '服饰', '女装', '外套'],
+  },
   { id: 'preset-3', exact: ['居住'], contains: ['居住', '房租', '水电', '燃气', '物业', '宽带'] },
-  { id: 'preset-4', exact: ['娱乐'], contains: ['娱乐', '电影', '游戏', 'KTV', '音乐', '视频', '会员'] },
+  {
+    id: 'preset-4',
+    exact: ['娱乐'],
+    contains: ['娱乐', '电影', '游戏', 'KTV', '音乐', '视频', '会员'],
+  },
   { id: 'preset-5', exact: ['医疗'], contains: ['医疗', '医院', '药店', '诊所', '挂号'] },
   { id: 'preset-6', exact: ['工资'], contains: ['工资', '薪资', '薪酬'] },
   { id: 'preset-7', exact: ['理财'], contains: ['理财', '基金', '股票', '零钱通', '理财通'] },
 ];
 
-export const MAPPED_CATEGORY_IDS: readonly string[] = [
-  ...CATEGORY_RULES.map((r) => r.id),
-  FALLBACK_CATEGORY_ID,
-];
+export const MAPPED_CATEGORY_IDS: readonly string[] = Array.from(
+  new Set([...CATEGORY_RULES.map((r) => r.id), FALLBACK_CATEGORY_ID])
+);
 
 export function classify(transactionType: string, product: string, merchant: string): string {
   const type = transactionType.trim();
@@ -126,7 +151,6 @@ export function classify(transactionType: string, product: string, merchant: str
   }
   return FALLBACK_CATEGORY_ID;
 }
-
 
 export interface CsvRow {
   fields: string[];
@@ -174,7 +198,6 @@ export function splitCsvLine(input: string): CsvRow[] {
           state = 'afterQuote';
         }
       } else {
-
         field += ch;
       }
       continue;
@@ -194,7 +217,6 @@ export function splitCsvLine(input: string): CsvRow[] {
       continue;
     }
     if (ch === '"' && state === 'afterQuote') {
-
       field += '"';
       state = 'quoted';
       continue;
@@ -216,7 +238,9 @@ export function normalizeHeader(raw: string): string {
 }
 
 export function normalizeMerchant(raw: string): string {
-  return stripZeroWidth(raw).replace(/\u3000/g, ' ').trim();
+  return stripZeroWidth(raw)
+    .replace(/\u3000/g, ' ')
+    .trim();
 }
 
 export function locateHeader(rows: readonly CsvRow[]): number {
@@ -235,9 +259,11 @@ export function locateHeader(rows: readonly CsvRow[]): number {
   return -1;
 }
 
-
 export function parseAmountToCents(raw: string): number | null {
-  const s = raw.replace(/[¥￥]/g, '').replace(/,/g, '').replace(/[\s\u00A0\u3000]/g, '');
+  const s = raw
+    .replace(/[¥￥]/g, '')
+    .replace(/,/g, '')
+    .replace(/[\s\u00A0\u3000]/g, '');
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
   const dot = s.indexOf('.');
   const intPart = dot < 0 ? s : s.slice(0, dot);
@@ -246,7 +272,6 @@ export function parseAmountToCents(raw: string): number | null {
   const cents = Number(centsText);
   return Number.isSafeInteger(cents) && cents >= 0 ? cents : null;
 }
-
 
 export interface Candidate {
   txnId?: string;
@@ -262,7 +287,7 @@ export interface Candidate {
 }
 
 export function bucketKey(
-  item: Pick<Candidate, 'date' | 'amountCentsOriginal' | 'merchant' | 'categoryId'>,
+  item: Pick<Candidate, 'date' | 'amountCentsOriginal' | 'merchant' | 'categoryId'>
 ): string {
   return `${item.date}|${item.amountCentsOriginal}|${normalizeMerchant(item.merchant)}|${item.categoryId}`;
 }
@@ -308,7 +333,6 @@ export function dedupe(input: DedupeInput): DedupeResult {
 
   return { accepted, skippedByTxnId, skippedByCount };
 }
-
 
 export interface DeclaredCounts {
   total?: number;
@@ -459,7 +483,6 @@ export function buildPreview(input: BuildPreviewInput): PreviewResult {
             ? 'expense'
             : 'neutral';
 
-
       let writeAmount = original;
       if (statusRaw.includes(REFUND_FULL_TOKEN)) {
         refundFull += 1;
@@ -485,11 +508,7 @@ export function buildPreview(input: BuildPreviewInput): PreviewResult {
           parsedAmount.refund += original;
           continue;
         }
-      } else if (
-        !KNOWN_STATUS_TOKENS.includes(statusRaw) &&
-        direction !== 'neutral'
-      ) {
-
+      } else if (!KNOWN_STATUS_TOKENS.includes(statusRaw) && direction !== 'neutral') {
         errorRows += 1;
         continue;
       }
@@ -505,9 +524,12 @@ export function buildPreview(input: BuildPreviewInput): PreviewResult {
       parsedAmount[direction] += original;
 
       const rawTxnId = fields[iTxn].trim();
-      const txnId = rawTxnId && rawTxnId !== '/' && rawTxnId.trim().length > 0 ? rawTxnId : undefined;
+      const txnId =
+        rawTxnId && rawTxnId !== '/' && rawTxnId.trim().length > 0 ? rawTxnId : undefined;
       const rawMerchant = fields[iParty];
-      const merchant = normalizeMerchant(rawMerchant && rawMerchant !== '/' ? rawMerchant : fields[iProduct]);
+      const merchant = normalizeMerchant(
+        rawMerchant && rawMerchant !== '/' ? rawMerchant : fields[iProduct]
+      );
 
       candidates.push({
         ...(txnId ? { txnId } : {}),
@@ -528,11 +550,13 @@ export function buildPreview(input: BuildPreviewInput): PreviewResult {
     });
     const added = deduped.accepted.length;
 
-
     const differences: PreviewDifference[] = [];
     let selfChecked = true;
     if (!fromPaste && declared.total !== undefined) {
-      const checks: Array<{ key: 'income' | 'expense' | 'neutral'; label: 'income' | 'expense' | 'neutral' }> = [
+      const checks: Array<{
+        key: 'income' | 'expense' | 'neutral';
+        label: 'income' | 'expense' | 'neutral';
+      }> = [
         { key: 'income', label: 'income' },
         { key: 'expense', label: 'expense' },
         { key: 'neutral', label: 'neutral' },
@@ -556,15 +580,24 @@ export function buildPreview(input: BuildPreviewInput): PreviewResult {
           });
         }
       }
-      const declaredTotal = declared.income && declared.expense && declared.neutral
-        ? declared.income + declared.expense + declared.neutral
-        : undefined;
+      const declaredTotal =
+        declared.income && declared.expense && declared.neutral
+          ? declared.income + declared.expense + declared.neutral
+          : undefined;
       if (declaredTotal !== undefined && declaredTotal !== declared.total) {
         selfChecked = false;
-        differences.push({ category: 'total', declaredCount: declared.total, parsedCount: declaredTotal });
+        differences.push({
+          category: 'total',
+          declaredCount: declared.total,
+          parsedCount: declaredTotal,
+        });
       }
       if (refundFull > 0) {
-        differences.push({ category: 'refund', parsedCount: refundFull, parsedAmount: parsedAmount.refund });
+        differences.push({
+          category: 'refund',
+          parsedCount: refundFull,
+          parsedAmount: parsedAmount.refund,
+        });
       }
     }
 
@@ -587,7 +620,6 @@ export function buildPreview(input: BuildPreviewInput): PreviewResult {
     return EMPTY_PREVIEW(ErrorCode.PARSE_ABORTED, fromPaste);
   }
 }
-
 
 export interface WriteInput<T> {
   currentRecords: readonly T[];

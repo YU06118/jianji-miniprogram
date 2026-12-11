@@ -1,4 +1,3 @@
-
 let lastMs = 0;
 let sequence = 0;
 

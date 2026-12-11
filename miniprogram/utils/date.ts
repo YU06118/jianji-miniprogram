@@ -1,4 +1,3 @@
-
 export const UTC8_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -85,7 +84,7 @@ export function clampSelectableDate(
   month: number,
   day: number,
   minYear: number,
-  max: DateParts,
+  max: DateParts
 ): DateParts {
   if (year < minYear) return { year: minYear, month: 1, day: 1 };
   if (year > max.year) return { ...max };

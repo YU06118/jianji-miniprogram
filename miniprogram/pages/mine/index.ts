@@ -1,4 +1,3 @@
-
 import type { CompatInfo } from '../../types';
 import { getThemeBootstrap } from '../../utils/nav';
 import { playTabEnter } from '../../utils/page-transition';
@@ -11,7 +10,6 @@ interface MineData {
   compat: CompatInfo | null;
   navSafeTop: number;
   enterSeq: 0 | 1 | 2;
-  cloudEnabled: boolean;
 }
 
 Page({
@@ -19,7 +17,6 @@ Page({
     compat: null,
     navSafeTop: 0,
     enterSeq: 0,
-    cloudEnabled: false,
   } as MineData,
 
   onLoad(): void {

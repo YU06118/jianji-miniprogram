@@ -1,4 +1,3 @@
-
 import {
   ErrorCode,
   FAILURE_COPY,
@@ -45,16 +44,18 @@ function withPreamble(...dataLines: string[]): string {
   return [...preamble, ...dataLines].join('\n');
 }
 
-function expenseRow(opts: {
-  date?: string;
-  type?: string;
-  party?: string;
-  product?: string;
-  direction?: string;
-  amount?: string;
-  status?: string;
-  txn?: string;
-} = {}): string {
+function expenseRow(
+  opts: {
+    date?: string;
+    type?: string;
+    party?: string;
+    product?: string;
+    direction?: string;
+    amount?: string;
+    status?: string;
+    txn?: string;
+  } = {}
+): string {
   return [
     opts.date ?? '2026-10-05 12:00:00',
     opts.type ?? '商户消费',
@@ -75,7 +76,7 @@ describe('1. 表头定位 + 笔数自校验（IC-4）', () => {
     const text = withPreamble(
       expenseRow(),
       expenseRow({ direction: '收入', amount: '¥10.00', txn: 'TXN002' }),
-      expenseRow({ direction: '/', amount: '¥1.00', txn: 'TXN003' }),
+      expenseRow({ direction: '/', amount: '¥1.00', txn: 'TXN003' })
     );
     const rows = splitCsvLine(text);
     expect(locateHeader(rows)).toBe(17);
@@ -97,7 +98,9 @@ describe('1. 表头定位 + 笔数自校验（IC-4）', () => {
   });
 
   it('说明行含冒号时不会因单列「收/支」被当表头', () => {
-    const text = '收/支：说明\n' + '交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户单号,备注\n';
+    const text =
+      '收/支：说明\n' +
+      '交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户单号,备注\n';
     expect(locateHeader(splitCsvLine(text))).toBe(1);
   });
 });
@@ -107,7 +110,7 @@ describe('2. 收入方向正确（P-3）', () => {
     const text = withPreamble(
       expenseRow({ type: '转账收款', direction: '收入', amount: '¥10.00', txn: 'A' }),
       expenseRow({ type: '红包', direction: '收入', amount: '¥20.00', txn: 'B' }),
-      expenseRow({ type: '群收款', direction: '收入', amount: '¥30.00', txn: 'C' }),
+      expenseRow({ type: '群收款', direction: '收入', amount: '¥30.00', txn: 'C' })
     );
     const preview = buildPreview({ text, existingTxnIds: new Set(), existingBuckets: new Map() });
     expect(preview.rows).toHaveLength(3);
@@ -116,7 +119,10 @@ describe('2. 收入方向正确（P-3）', () => {
 
   it('删掉「收/支」列后，全部落 neutral 而非 expense', () => {
     const header = WECHAT_HEADER_TOKENS.filter((t) => t !== '收/支').join(',');
-    const text = [header, '2026-10-05 12:00:00,商户消费,食堂,/,¥20.00,零钱,支付成功,T1,M001,/'].join('\n');
+    const text = [
+      header,
+      '2026-10-05 12:00:00,商户消费,食堂,/,¥20.00,零钱,支付成功,T1,M001,/',
+    ].join('\n');
     const preview = buildPreview({ text, existingTxnIds: new Set(), existingBuckets: new Map() });
     expect(preview.ok).toBe(true);
     expect(preview.neutral).toBe(1);
@@ -179,7 +185,7 @@ describe('5. 中性 + 退款（P-4/P-5）', () => {
       expenseRow({ type: '信用卡还款', direction: '/', amount: '¥100.00', txn: 'N3' }),
       expenseRow({ type: '理财通购买', direction: '/', amount: '¥100.00', txn: 'N4' }),
       expenseRow({ amount: '¥65.00', status: '已全额退款', txn: 'R1' }),
-      expenseRow({ amount: '¥65.00', status: '已退款¥5.00', txn: 'R2' }),
+      expenseRow({ amount: '¥65.00', status: '已退款¥5.00', txn: 'R2' })
     );
     const preview = buildPreview({ text, existingTxnIds: new Set(), existingBuckets: new Map() });
     expect(preview.neutral).toBe(4);
@@ -209,7 +215,7 @@ describe('6. 全量连导两次（P-7）', () => {
     const text = withPreamble(
       expenseRow({ txn: 'T1' }),
       expenseRow({ txn: 'T2' }),
-      expenseRow({ txn: 'T3' }),
+      expenseRow({ txn: 'T3' })
     );
     const first = buildPreview({ text, existingTxnIds: new Set(), existingBuckets: new Map() });
     expect(first.added).toBe(3);
@@ -226,7 +232,7 @@ describe('7. 无单号旧数据计数对齐（P-7）', () => {
   it('已有 1 条，账单含同日同额 2 笔 → 新增 1、计数跳过 1', () => {
     const text = withPreamble(
       expenseRow({ txn: '', party: '食堂', amount: '¥15.00' }),
-      expenseRow({ txn: '', party: '食堂', amount: '¥15.00' }),
+      expenseRow({ txn: '', party: '食堂', amount: '¥15.00' })
     );
     const existingBuckets = new Map([['2026-10-05|1500|食堂|preset-0', 1]]);
     const preview = buildPreview({
@@ -249,18 +255,25 @@ describe('7. 无单号旧数据计数对齐（P-7）', () => {
 });
 
 describe('8. 表头无法识别 → 零写入', () => {
-  it.each(['', '微信支付账单明细\n注：无数据', 'a,b,c\n1,2,3', 'PK\x03\x04zip', '乱码\uFFFD\uFFFD'])(
-    '输入 %j → ok=false 且 rows 为空',
-    (text) => {
-      const preview = buildPreview({ text, existingTxnIds: new Set(), existingBuckets: new Map() });
-      expect(preview.ok).toBe(false);
-      expect(preview.rows).toHaveLength(0);
-    },
-  );
+  it.each([
+    '',
+    '微信支付账单明细\n注：无数据',
+    'a,b,c\n1,2,3',
+    'PK\x03\x04zip',
+    '乱码\uFFFD\uFFFD',
+  ])('输入 %j → ok=false 且 rows 为空', (text) => {
+    const preview = buildPreview({ text, existingTxnIds: new Set(), existingBuckets: new Map() });
+    expect(preview.ok).toBe(false);
+    expect(preview.rows).toHaveLength(0);
+  });
 
   it('流程层：解析失败不调用 saveRecords', () => {
     const saveRecords = jest.fn();
-    const result = buildPreview({ text: '', existingTxnIds: new Set(), existingBuckets: new Map() });
+    const result = buildPreview({
+      text: '',
+      existingTxnIds: new Set(),
+      existingBuckets: new Map(),
+    });
     expect(result.ok).toBe(false);
     expect(saveRecords).not.toHaveBeenCalled();
   });
@@ -275,11 +288,23 @@ describe('9. 分类映射（P-6）', () => {
     expect(classify('商户消费', '未知商品', '未知商家')).toBe(FALLBACK_CATEGORY_ID);
   });
 
+  it('P1-8 回归：兜底分类是真实存在的预设分类（购物）', () => {
+    const presets = PRESET_ACCOUNTS.map((preset, index) => ({
+      id: `preset-${index}`,
+      name: preset.name,
+      type: preset.type,
+    }));
+    const fallback = presets.find((p) => p.id === FALLBACK_CATEGORY_ID);
+    expect(fallback?.name).toBe('购物');
+    expect(fallback?.type).toBe('expense');
+    expect(classify('商户消费', '未知商品', '未知商家')).toBe(fallback?.id);
+  });
+
   it('映射表每个 categoryId 都在既有清单内', () => {
     const known = new Set(PRESET_ACCOUNTS.map((_, index) => `preset-${index}`));
-    known.add(FALLBACK_CATEGORY_ID);
     for (const id of MAPPED_CATEGORY_IDS) expect(known.has(id)).toBe(true);
     expect(CATEGORY_RULES.length).toBeGreaterThan(0);
+    expect(new Set(MAPPED_CATEGORY_IDS).size).toBe(MAPPED_CATEGORY_IDS.length);
   });
 });
 
@@ -331,7 +356,17 @@ describe('11. 预览 == 实际写入（W-3 / INV-9）', () => {
     const writes: number[] = [];
     const result = applyWechatImport({
       currentRecords: [],
-      rows: [{ date: '2026-10-01', amountCentsOriginal: 100, amountInCents: 100, merchant: 'a', categoryId: 'preset-0', direction: 'expense', rawIndex: 0 }],
+      rows: [
+        {
+          date: '2026-10-01',
+          amountCentsOriginal: 100,
+          amountInCents: 100,
+          merchant: 'a',
+          categoryId: 'preset-0',
+          direction: 'expense',
+          rawIndex: 0,
+        },
+      ],
       expectedAdded: 5,
       saveRecords: (records) => writes.push(records.length),
       readRecords: () => [],
@@ -346,7 +381,17 @@ describe('11. 预览 == 实际写入（W-3 / INV-9）', () => {
     let writes = 0;
     const result = applyWechatImport({
       currentRecords: [],
-      rows: [{ date: '2026-10-01', amountCentsOriginal: 100, amountInCents: 100, merchant: 'a', categoryId: 'preset-0', direction: 'expense', rawIndex: 0 }],
+      rows: [
+        {
+          date: '2026-10-01',
+          amountCentsOriginal: 100,
+          amountInCents: 100,
+          merchant: 'a',
+          categoryId: 'preset-0',
+          direction: 'expense',
+          rawIndex: 0,
+        },
+      ],
       expectedAdded: 1,
       saveRecords: () => {
         writes += 1;
@@ -379,8 +424,13 @@ describe('12. 去重键规范化（P-7）', () => {
 
   it('dedupe 纯函数：txnId 缺失时按 bucket 计数，两类键互不干扰', () => {
     const base: Candidate = {
-      date: '2026-10-05', amountCentsOriginal: 1500, amountInCents: 1500,
-      merchant: '食堂', categoryId: 'preset-0', direction: 'expense', rawIndex: 0,
+      date: '2026-10-05',
+      amountCentsOriginal: 1500,
+      amountInCents: 1500,
+      merchant: '食堂',
+      categoryId: 'preset-0',
+      direction: 'expense',
+      rawIndex: 0,
     };
     const result = dedupe({
       candidates: [{ ...base }, { ...base }, { ...base, txnId: 'T9' }],
@@ -407,7 +457,6 @@ describe('常量表可替换性（样本先行）', () => {
   });
 
   it('解析实现零 "* 100"（P-2 静态口径）', () => {
-
     expect(parseAmountToCents('¥1.00')).toBe(100);
   });
 });

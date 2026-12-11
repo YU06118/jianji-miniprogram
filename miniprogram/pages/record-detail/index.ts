@@ -1,4 +1,3 @@
-
 import type { Account, CompatInfo } from '../../types';
 import { getRecord, deleteRecord } from '../../services/record.service';
 import { listAccounts } from '../../services/category.service';
@@ -39,14 +38,28 @@ Page({
   } as DetailData,
 
   onLoad(options: { id?: string }): void {
-    const record = options.id ? getRecord(options.id) : null;
+    this.setData({ ...getThemeBootstrap(), id: options.id ?? '' });
+    playPageEnter(this);
+  },
+
+  onShow(): void {
+    if (!this.refresh()) {
+      const self = this as unknown as { _leaving?: boolean };
+      if (self._leaving) return;
+      self._leaving = true;
+      exitAndBack();
+    }
+  },
+
+  refresh(): boolean {
+    const record = this.data.id ? getRecord(this.data.id) : null;
     if (!record) {
       this.setData({ notFound: true });
-      return;
+      return false;
     }
     const account: Account | undefined = listAccounts().find((a) => a._id === record.accountId);
     this.setData({
-      ...getThemeBootstrap(),
+      notFound: false,
       id: record._id,
       type: record.type,
       amountText: formatYuan(record.amountInCents),
@@ -56,7 +69,7 @@ Page({
       note: record.note,
       images: record.images,
     });
-    playPageEnter(this);
+    return true;
   },
 
   onEdit(): void {

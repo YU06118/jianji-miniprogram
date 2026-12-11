@@ -40,22 +40,25 @@
     <block wx:else>
       <glass-card padded extClass="stats-card">
         <view class="stats-card__title">支出构成</view>
-        <chart-donut
-          segments="{{segments}}"
-          centerLabel="{{centerLabel}}"
-          centerValue="{{centerValue}}"
-        />
-        <view class="stats-ratios">
-          <view wx:for="{{ratios}}" wx:key="name" class="stats-ratio">
-            <view class="stats-ratio__dot" style="background: {{item.color}}" />
-            <text class="stats-ratio__name">{{item.name}}</text>
-            <view class="stats-ratio__bar">
-              <view class="stats-ratio__fill" style="width: {{item.percent}}%; background: {{item.color}}" />
+        <view wx:if="{{!hasExpense}}" class="stats-budget-empty">本月没有支出</view>
+        <block wx:else>
+          <chart-donut
+            segments="{{segments}}"
+            centerLabel="{{centerLabel}}"
+            centerValue="{{centerValue}}"
+          />
+          <view class="stats-ratios">
+            <view wx:for="{{ratios}}" wx:key="name" class="stats-ratio">
+              <view class="stats-ratio__dot" style="background: {{item.color}}" />
+              <text class="stats-ratio__name">{{item.name}}</text>
+              <view class="stats-ratio__bar">
+                <view class="stats-ratio__fill" style="width: {{item.percent}}%; background: {{item.color}}" />
+              </view>
+              <text class="stats-ratio__value num">{{item.amountText}}</text>
+              <text class="stats-ratio__percent num">{{item.percent}}%</text>
             </view>
-            <text class="stats-ratio__value num">{{item.amountText}}</text>
-            <text class="stats-ratio__percent num">{{item.percent}}%</text>
           </view>
-        </view>
+        </block>
       </glass-card>
 
       <glass-card padded extClass="stats-card">

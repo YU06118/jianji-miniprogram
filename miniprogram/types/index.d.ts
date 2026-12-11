@@ -1,4 +1,3 @@
-
 export type RecordType = 'income' | 'expense';
 
 export interface Account {
@@ -34,8 +33,11 @@ export interface Budget {
   month: string;
   accountId: string | null;
   amountInCents: number;
+  isDeleted: boolean;
   createdAt: string;
   updatedAt: string;
+  createdAtMs: number;
+  updatedAtMs: number;
 }
 
 export interface Setting<T = unknown> {

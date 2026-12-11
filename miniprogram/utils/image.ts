@@ -1,9 +1,9 @@
-
 import { reportError } from './logger';
 import { ensurePrivacyForMedia } from './privacy';
 
 export const MAX_IMAGE_BYTES = 200 * 1024;
 export const MAX_IMAGE_COUNT = 3;
+export const IMAGE_DIR_NAME = 'jj-images';
 
 export interface PickedImage {
   path: string;
@@ -47,7 +47,7 @@ export function getFileSize(path: string): Promise<number> {
 
 export async function compressToLimit(
   path: string,
-  maxBytes: number = MAX_IMAGE_BYTES,
+  maxBytes: number = MAX_IMAGE_BYTES
 ): Promise<string> {
   let current = path;
   let size = await getFileSize(current);
@@ -89,7 +89,75 @@ export async function pickAndCompressImages(remaining: number): Promise<string[]
   const results: string[] = [];
   for (const item of picked) {
     const compressed = await compressToLimit(item.path);
-    results.push(compressed);
+    results.push(await persistImage(compressed));
   }
   return results;
+}
+
+function imageDir(): string {
+  return `${wx.env.USER_DATA_PATH}/${IMAGE_DIR_NAME}`;
+}
+
+type FsManager = ReturnType<typeof wx.getFileSystemManager>;
+
+function extensionOf(path: string): string {
+  const matched = /\.([A-Za-z0-9]{1,5})$/.exec(path);
+  return matched ? `.${matched[1].toLowerCase()}` : '.jpg';
+}
+
+function fileExists(fs: FsManager, path: string): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    fs.access({
+      path,
+      success: () => resolve(true),
+      fail: () => resolve(false),
+    });
+  });
+}
+
+function ensureDir(fs: FsManager, dir: string): Promise<void> {
+  return new Promise<void>((resolve) => {
+    fs.mkdir({
+      dirPath: dir,
+      recursive: true,
+      success: () => resolve(),
+      fail: () => resolve(),
+    });
+  });
+}
+
+function copyInto(fs: FsManager, srcPath: string, destPath: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    fs.copyFile({
+      srcPath,
+      destPath,
+      success: () => resolve(),
+      fail: (err: { errMsg?: string }) => reject(new Error(err?.errMsg ?? 'copyFile failed')),
+    });
+  });
+}
+
+async function copyToPersistentPath(fs: FsManager, src: string, dir: string): Promise<string> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const name = `img-${Date.now().toString(36)}-${Math.floor(Math.random() * 0x10000).toString(36)}`;
+    const dest = `${dir}/${name}${extensionOf(src)}`;
+    if (await fileExists(fs, dest)) continue;
+    await copyInto(fs, src, dest);
+    return dest;
+  }
+  throw new Error('持久文件重名');
+}
+
+// 临时路径重启即失效，记账前必须落到 USER_DATA_PATH；失败不能拖垮记账流程。
+export async function persistImage(path: string): Promise<string> {
+  try {
+    const dir = imageDir();
+    if (!path || path.startsWith(dir)) return path;
+    const fs = wx.getFileSystemManager();
+    await ensureDir(fs, dir);
+    return await copyToPersistentPath(fs, path, dir);
+  } catch (error) {
+    reportError('persistImage', error, '凭证图片保存失败');
+    return path;
+  }
 }

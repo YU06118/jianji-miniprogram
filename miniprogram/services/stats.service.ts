@@ -1,4 +1,3 @@
-
 import type { Account, BillRecord, CategoryRatio, MonthSummary } from '../types';
 import { monthOfDate } from '../utils/date';
 import { ratioOf, sumCents } from '../utils/money';
@@ -14,8 +13,12 @@ export function recordsOfMonth(records: BillRecord[], month: string): BillRecord
 
 export function summarizeMonth(records: BillRecord[], month: string): MonthSummary {
   const list = recordsOfMonth(records, month);
-  const incomeInCents = sumCents(list.filter((r) => r.type === 'income').map((r) => r.amountInCents));
-  const expenseInCents = sumCents(list.filter((r) => r.type === 'expense').map((r) => r.amountInCents));
+  const incomeInCents = sumCents(
+    list.filter((r) => r.type === 'income').map((r) => r.amountInCents)
+  );
+  const expenseInCents = sumCents(
+    list.filter((r) => r.type === 'expense').map((r) => r.amountInCents)
+  );
   return {
     month,
     incomeInCents,
@@ -28,7 +31,7 @@ export function categoryRatios(
   records: BillRecord[],
   accounts: Account[],
   month: string,
-  type: 'income' | 'expense' = 'expense',
+  type: 'income' | 'expense' = 'expense'
 ): CategoryRatio[] {
   const list = recordsOfMonth(records, month).filter((r) => r.type === type);
   const total = sumCents(list.map((r) => r.amountInCents));
@@ -55,7 +58,7 @@ export function categoryRatios(
 export function monthlyTrend(
   records: BillRecord[],
   endMonth: string,
-  months: number,
+  months: number
 ): MonthSummary[] {
   const result: MonthSummary[] = [];
   const [y, m] = endMonth.split('-').map(Number);

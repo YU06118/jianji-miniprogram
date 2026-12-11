@@ -1,4 +1,3 @@
-
 import { CURRENT_SCHEMA_VERSION, migratePayload } from '../migration';
 
 describe('migratePayload', () => {
@@ -42,7 +41,10 @@ describe('migratePayload', () => {
   });
 
   it('已是目标版本时不重复补字段', () => {
-    const input = { schemaVersion: CURRENT_SCHEMA_VERSION, accounts: [{ _id: 'a1', name: '餐饮' }] };
+    const input = {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      accounts: [{ _id: 'a1', name: '餐饮' }],
+    };
     const result = migratePayload(input);
     expect(result.accounts).toEqual(input.accounts);
   });
@@ -51,5 +53,58 @@ describe('migratePayload', () => {
     const future = { schemaVersion: 99, unknownField: 'keep' };
     const result = migratePayload(future);
     expect(result).toEqual(future);
+  });
+
+  it('v1 老预算补齐墓碑与毫秒时间戳（v2）', () => {
+    const old = {
+      schemaVersion: 1,
+      accounts: [],
+      records: [],
+      budgets: [
+        {
+          _id: 'b1',
+          month: '2026-01',
+          accountId: null,
+          amountInCents: 100000,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-02T00:00:00.000Z',
+        },
+      ],
+    };
+    const result = migratePayload(old);
+    expect(result.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    const budget = result.budgets?.[0];
+    expect(budget?.isDeleted).toBe(false);
+    expect(budget?.createdAtMs).toBe(Date.parse('2026-01-01T00:00:00.000Z'));
+    expect(budget?.updatedAtMs).toBe(Date.parse('2026-01-02T00:00:00.000Z'));
+    expect(budget?.amountInCents).toBe(100000);
+  });
+
+  it('v1 已打墓碑的预算迁移后仍为墓碑', () => {
+    const old = {
+      schemaVersion: 1,
+      budgets: [
+        {
+          _id: 'b1',
+          month: '2026-01',
+          accountId: null,
+          amountInCents: 100000,
+          isDeleted: true,
+          updatedAtMs: 1767225600000,
+        },
+      ],
+    };
+    const budget = migratePayload(old).budgets?.[0];
+    expect(budget?.isDeleted).toBe(true);
+    expect(budget?.updatedAtMs).toBe(1767225600000);
+  });
+
+  it('v2 迁移幂等：连续两次迁移预算等价', () => {
+    const once = migratePayload({
+      schemaVersion: 1,
+      budgets: [{ _id: 'b1', month: '2026-01', amountInCents: 1 }],
+    });
+    const twice = migratePayload(once);
+    expect(twice.budgets).toEqual(once.budgets);
   });
 });

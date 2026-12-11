@@ -43,7 +43,10 @@
       <view wx:for="{{groups}}" wx:for-item="group" wx:key="date" class="home-group">
         <view class="home-group__header">
           <text class="home-group__date">{{group.date}}</text>
-          <text class="home-group__total num">− ¥{{group.totalText}}</text>
+          <text class="home-group__total num">
+            <text class="text-expense">− ¥{{group.expenseText}}</text>
+            <text wx:if="{{group.hasIncome}}" class="text-income">　+ ¥{{group.incomeText}}</text>
+          </text>
         </view>
         <view
           wx:for="{{group.records}}"

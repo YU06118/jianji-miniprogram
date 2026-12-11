@@ -1,9 +1,9 @@
-
 import { setStorageAdapter, STORAGE_KEYS } from '../../utils/storage';
 import type { StorageAdapter } from '../../utils/storage';
 import { buildExportFromStorage, applyImport, classifyShareError } from '../data-io.service';
 import { validateImport } from '../import.service';
-import type { BillRecord } from '../../types';
+import { CURRENT_SCHEMA_VERSION } from '../../utils/migration';
+import type { BillRecord, Budget } from '../../types';
 
 function memoryAdapter(): StorageAdapter {
   const data = new Map<string, string>();
@@ -41,13 +41,34 @@ function tombstone(id: string): BillRecord {
   };
 }
 
+function budgetTombstone(id: string): Budget {
+  return {
+    _id: id,
+    month: '2026-01',
+    accountId: null,
+    amountInCents: 100000,
+    isDeleted: true,
+    createdAt: '',
+    updatedAt: '',
+    createdAtMs: 0,
+    updatedAtMs: 0,
+  };
+}
+
 describe('buildExportFromStorage', () => {
   it('导出包含软删除墓碑（防止云同步复活已删记录）', () => {
     adapter.setItem(STORAGE_KEYS.records, JSON.stringify([tombstone('r1')]));
     const payload = buildExportFromStorage();
     expect(payload.records).toHaveLength(1);
     expect(payload.records?.[0].isDeleted).toBe(true);
-    expect(payload.schemaVersion).toBe(1);
+    expect(payload.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+  });
+
+  it('导出包含预算墓碑（P1-9：备份恢复不能丢墓碑）', () => {
+    adapter.setItem(STORAGE_KEYS.budgets, JSON.stringify([budgetTombstone('b1')]));
+    const payload = buildExportFromStorage();
+    expect(payload.budgets).toHaveLength(1);
+    expect(payload.budgets?.[0].isDeleted).toBe(true);
   });
 });
 
@@ -81,5 +102,22 @@ describe('applyImport', () => {
     const stored = JSON.parse(adapter.getItem(STORAGE_KEYS.records) ?? '[]') as BillRecord[];
     expect(stored).toHaveLength(1);
     expect(stored[0]._id).toBe('r2');
+  });
+
+  it('预算墓碑导入后仍保留，旧备份缺字段被补齐为未删除', () => {
+    const legacyBudget = { _id: 'b-old', month: '2026-02', accountId: null, amountInCents: 1000 };
+    const result = validateImport({
+      accounts: [],
+      records: [],
+      budgets: [budgetTombstone('b1'), legacyBudget],
+    });
+    expect(result.valid).toBe(true);
+    expect(applyImport(result)).toBe(true);
+
+    const stored = JSON.parse(adapter.getItem(STORAGE_KEYS.budgets) ?? '[]') as Budget[];
+    expect(stored).toHaveLength(2);
+    expect(stored.find((b) => b._id === 'b1')?.isDeleted).toBe(true);
+    expect(stored.find((b) => b._id === 'b-old')?.isDeleted).toBe(false);
+    expect(stored.find((b) => b._id === 'b-old')?.updatedAtMs).toBeGreaterThan(0);
   });
 });

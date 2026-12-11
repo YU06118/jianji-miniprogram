@@ -1,3 +1,9 @@
+/* 固定数字键盘高度：4 行 × 32px + 3 × 8px 间隙 + 上下 12px 内边距 */
+.budget-content {
+  --keypad-h: 176px;
+  padding-bottom: calc(var(--keypad-h) + var(--sp-4) + env(safe-area-inset-bottom));
+}
+
 .budget-head {
   margin-bottom: var(--sp-4);
 }

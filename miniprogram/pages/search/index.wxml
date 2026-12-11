@@ -14,7 +14,7 @@
       <view class="search-filter">
         <view class="search-chip {{type === 'expense' ? 'search-chip--active' : ''}}" data-type="expense" bindtap="onTypeChange">支出</view>
         <view class="search-chip {{type === 'income' ? 'search-chip--active' : ''}}" data-type="income" bindtap="onTypeChange">收入</view>
-        <picker range="{{accounts}}" range-key="name" value="{{accountIndex}}" bindchange="onAccountChange">
+        <picker range="{{accounts}}" range-key="name" value="{{accountIndex >= 0 ? accountIndex : 0}}" bindchange="onAccountChange">
           <view class="search-chip">{{accountIndex >= 0 ? accounts[accountIndex].name : '全部分类'}}</view>
         </picker>
       </view>
@@ -35,6 +35,10 @@
       <view class="search-result__amount {{item.type === 'income' ? 'text-income' : 'text-expense'}}">
         {{item.type === 'income' ? '+' : '−'}} ¥{{item.amountText}}
       </view>
+    </view>
+
+    <view wx:if="{{searched && results.length > 0}}" class="search-empty">
+      {{hasMore ? '已显示 ' + results.length + ' 条，上拉加载更多' : '已显示全部 ' + results.length + ' 条'}}
     </view>
   </view>
 </view>

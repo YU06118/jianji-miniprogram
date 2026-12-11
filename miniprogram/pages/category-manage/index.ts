@@ -1,4 +1,3 @@
-
 import type { Account, CompatInfo, RecordType } from '../../types';
 import {
   ensurePresetAccounts,
@@ -23,7 +22,6 @@ interface CategoryManageData {
   editId: string;
   formName: string;
   formIcon: string;
-  formColor: string;
 }
 
 Page({
@@ -37,14 +35,13 @@ Page({
     editId: '',
     formName: '',
     formIcon: '◉',
-    formColor: TOKEN_ACCENT,
   } as CategoryManageData,
 
   onLoad(): void {
     ensurePresetAccounts();
     this.setData(getThemeBootstrap());
     this.reload();
-    playPageEnter(this); 
+    playPageEnter(this);
   },
 
   reload(): void {
@@ -56,7 +53,7 @@ Page({
   },
 
   showAddDialog(): void {
-    this.setData({ showAdd: true, editId: '', formName: '', formIcon: '◉', formColor: TOKEN_ACCENT });
+    this.setData({ showAdd: true, editId: '', formName: '', formIcon: '◉' });
   },
 
   showEditDialog(event: { currentTarget: { dataset: { id: string } } }): void {
@@ -67,7 +64,6 @@ Page({
       editId: account._id,
       formName: account.name,
       formIcon: account.icon,
-      formColor: account.color,
     });
   },
 
@@ -90,18 +86,14 @@ Page({
       return;
     }
     if (this.data.editId) {
-      updateAccount(this.data.editId, {
-        name,
-        icon: this.data.formIcon,
-        color: this.data.formColor,
-      });
+      updateAccount(this.data.editId, { name, icon: this.data.formIcon });
       showSuccessToast('已更新');
     } else {
       createAccount({
         name,
         type: this.data.type,
         icon: this.data.formIcon,
-        color: this.data.formColor,
+        color: TOKEN_ACCENT,
       });
       showSuccessToast('已添加');
     }
@@ -109,10 +101,27 @@ Page({
     this.reload();
   },
 
-  onDelete(event: { currentTarget: { dataset: { id: string } } }): void {
-    const ok = deleteAccount(event.currentTarget.dataset.id);
-    if (!ok) {
+  async onDelete(event: { currentTarget: { dataset: { id: string } } }): Promise<void> {
+    const id = event.currentTarget.dataset.id;
+    const account = this.data.accounts.find((a) => a._id === id);
+    if (!account) return;
+    if (account.builtIn) {
       showErrorToast('预设分类不可删除');
+      return;
+    }
+    const confirmed = await new Promise<boolean>((resolve) => {
+      wx.showModal({
+        title: `删除分类「${account.name}」`,
+        content: '删除后该分类下的历史账单将显示为未分类，且不可恢复。',
+        confirmText: '删除',
+        cancelText: '取消',
+        success: (res) => resolve(res.confirm),
+        fail: () => resolve(false),
+      });
+    });
+    if (!confirmed) return;
+    if (!deleteAccount(id)) {
+      showErrorToast('删除失败');
       return;
     }
     showSuccessToast('已删除');
@@ -122,7 +131,9 @@ Page({
   onMoveUp(event: { currentTarget: { dataset: { index: number } } }): void {
     const index = event.currentTarget.dataset.index;
     if (index <= 0) return;
-    const ids = this.data.accounts.map((a) => a._id);
+    // 交当前类型的完整 id 序列，服务层需在该类型内重排且不与其它类型撞 sortOrder
+    const ids = listAccounts(this.data.type).map((a) => a._id);
+    if (index >= ids.length) return;
     [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
     reorderAccounts(ids);
     this.reload();

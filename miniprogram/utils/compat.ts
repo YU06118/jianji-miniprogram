@@ -1,4 +1,3 @@
-
 import type { CompatInfo } from '../types';
 import { getSystemInfoSnapshot } from './wxPromise';
 

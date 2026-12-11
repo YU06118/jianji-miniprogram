@@ -1,4 +1,3 @@
-
 import type { Account, BillRecord, Budget, Setting } from '../types';
 import { CURRENT_SCHEMA_VERSION, makeSchemaMeta, migratePayload } from './migration';
 import type { MigrationPayload } from './migration';
@@ -21,7 +20,7 @@ export interface StorageAdapter {
 export const wxStorageAdapter: StorageAdapter = {
   getItem: (key) => {
     try {
-      return wx.getStorageSync(key) as string | null | undefined ?? null;
+      return (wx.getStorageSync(key) as string | null | undefined) ?? null;
     } catch {
       return null;
     }
@@ -88,8 +87,12 @@ export function saveAccounts(accounts: Account[]): void {
   writeJSON(STORAGE_KEYS.accounts, accounts);
 }
 
-export function loadBudgets(): Budget[] {
+export function readAllBudgets(): Budget[] {
   return readJSON<Budget[]>(STORAGE_KEYS.budgets, []);
+}
+
+export function loadBudgets(): Budget[] {
+  return readAllBudgets().filter((b) => !b.isDeleted);
 }
 
 export function saveBudgets(budgets: Budget[]): void {

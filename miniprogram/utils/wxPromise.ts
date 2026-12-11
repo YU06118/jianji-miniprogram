@@ -1,9 +1,5 @@
-
 export function promisify<T>(
-  api: (options: {
-    success: (res: T) => void;
-    fail: (err: { errMsg?: string }) => void;
-  }) => void,
+  api: (options: { success: (res: T) => void; fail: (err: { errMsg?: string }) => void }) => void
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     api({
@@ -18,7 +14,7 @@ export function getStorage<T>(key: string): Promise<T | null> {
     wx.getStorage({
       key,
       success: (res) => resolve(res.data as T),
-      fail: () => resolve(null), 
+      fail: () => resolve(null),
     });
   });
 }
@@ -30,7 +26,7 @@ export function setStorage<T>(key: string, value: T): Promise<void> {
       data: value,
       success: () => options.success(undefined as void),
       fail: options.fail,
-    }),
+    })
   );
 }
 

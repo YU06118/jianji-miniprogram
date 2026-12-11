@@ -1,4 +1,3 @@
-
 import { playPageEnter, exitAndBack, playTabEnter } from '../page-transition';
 
 interface FakePage {
@@ -127,7 +126,7 @@ describe('playTabEnter — tab 窗口判定（第三轮回归）', () => {
 
     g.getApp = () => ({ globalData: { lastTabSwitchAt: now - 2000 } });
     playTabEnter(tab);
-    expect(tab.data.enterSeq).toBe(1); 
+    expect(tab.data.enterSeq).toBe(1);
     jest.restoreAllMocks();
   });
 });

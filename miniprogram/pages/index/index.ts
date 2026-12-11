@@ -1,12 +1,11 @@
-
 import type { Account, BillRecord, CompatInfo } from '../../types';
 import { summarizeMonth } from '../../services/stats.service';
 import { queryRecords, groupByDay, deleteRecord, PAGE_SIZE } from '../../services/record.service';
-import { ensurePresetAccounts } from '../../services/category.service';
+import { ensurePresetAccounts, listAccounts } from '../../services/category.service';
 import { monthOf, shiftMonth } from '../../utils/date';
-import { getThemeBootstrap, isRecentTabSwitch } from '../../utils/nav';
+import { getThemeBootstrap } from '../../utils/nav';
 import { playTabEnter } from '../../utils/page-transition';
-import { formatYuan, parseAmountToCents } from '../../utils/money';
+import { formatYuan } from '../../utils/money';
 import { showSuccessToast } from '../../utils/logger';
 
 interface ViewRecord {
@@ -20,7 +19,11 @@ interface ViewRecord {
 
 interface ViewGroup {
   date: string;
-  totalText: string;
+  expenseCents: number;
+  incomeCents: number;
+  expenseText: string;
+  incomeText: string;
+  hasIncome: boolean;
   records: ViewRecord[];
 }
 
@@ -64,12 +67,7 @@ Page({
   accountMap: {} as Record<string, Account>,
 
   onLoad(): void {
-    const accounts = ensurePresetAccounts();
-    const map: Record<string, Account> = {};
-    accounts.forEach((a) => {
-      map[a._id] = a;
-    });
-    this.accountMap = map;
+    ensurePresetAccounts();
     this.setData({
       ...getThemeBootstrap(),
       currentMonth: monthOf(),
@@ -83,14 +81,17 @@ Page({
       if (tabBar) tabBar.setData({ selected: 0 });
     }
     playTabEnter(this);
-    if (this.data.currentMonth && !isRecentTabSwitch()) this.refresh();
+    const self = this as unknown as { _firstShowDone?: boolean };
+    if (!self._firstShowDone) {
+      self._firstShowDone = true;
+      return;
+    }
+    if (this.data.currentMonth) this.refresh();
   },
 
   buildViewGroups(records: BillRecord[]): ViewGroup[] {
-    return groupByDay(records).map((group) => ({
-      date: group.date,
-      totalText: formatYuan(group.totalInCents),
-      records: group.records.map((r): ViewRecord => {
+    return groupByDay(records).map((group) => {
+      const viewRecords = group.records.map((r): ViewRecord => {
         const account = this.accountMap[r.accountId];
         return {
           _id: r._id,
@@ -100,11 +101,25 @@ Page({
           type: r.type,
           amountText: formatYuan(r.amountInCents),
         };
-      }),
-    }));
+      });
+      return {
+        date: group.date,
+        expenseCents: group.expenseInCents,
+        incomeCents: group.incomeInCents,
+        expenseText: formatYuan(group.expenseInCents),
+        incomeText: formatYuan(group.incomeInCents),
+        hasIncome: group.incomeInCents > 0,
+        records: viewRecords,
+      };
+    });
   },
 
   refresh(): void {
+    const map: Record<string, Account> = {};
+    listAccounts().forEach((a) => {
+      map[a._id] = a;
+    });
+    this.accountMap = map;
     const month = this.data.currentMonth;
     const all = queryRecords({ month, page: 0, pageSize: Number.MAX_SAFE_INTEGER });
     const summary = summarizeMonth(all, month);
@@ -153,13 +168,15 @@ Page({
     };
     if (lastIndex >= 0 && added[0] && groups[lastIndex].date === added[0].date) {
       const firstAdded = added.shift() as ViewGroup;
-      const merged = [...groups[lastIndex].records, ...firstAdded.records];
-      patch[`groups[${lastIndex}].records`] = merged;
-
-
-      const oldCents = parseAmountToCents(groups[lastIndex].totalText) ?? 0;
-      const addedCents = parseAmountToCents(firstAdded.totalText) ?? 0;
-      patch[`groups[${lastIndex}].totalText`] = formatYuan(oldCents + addedCents);
+      const last = groups[lastIndex];
+      const expenseCents = last.expenseCents + firstAdded.expenseCents;
+      const incomeCents = last.incomeCents + firstAdded.incomeCents;
+      patch[`groups[${lastIndex}].records`] = [...last.records, ...firstAdded.records];
+      patch[`groups[${lastIndex}].expenseCents`] = expenseCents;
+      patch[`groups[${lastIndex}].incomeCents`] = incomeCents;
+      patch[`groups[${lastIndex}].expenseText`] = formatYuan(expenseCents);
+      patch[`groups[${lastIndex}].incomeText`] = formatYuan(incomeCents);
+      patch[`groups[${lastIndex}].hasIncome`] = incomeCents > 0;
     }
     added.forEach((group, i) => {
       patch[`groups[${groups.length + i}]`] = group;
@@ -175,7 +192,6 @@ Page({
     wx.navigateTo({ url: `/pages/record-editor/index?id=${event.currentTarget.dataset.id}` });
   },
 
-
   onDeleteRecord(event: { currentTarget: { dataset: { id: string } } }): void {
     const id = event.currentTarget.dataset.id;
     const self = this as unknown as { _deleteTimer?: ReturnType<typeof setTimeout> };
@@ -189,7 +205,6 @@ Page({
       this.refresh();
     }, 320);
   },
-
 
   onUnload(): void {
     const self = this as unknown as { _deleteTimer?: ReturnType<typeof setTimeout> };

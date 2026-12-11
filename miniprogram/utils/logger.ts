@@ -1,4 +1,3 @@
-
 let toastVisible = false;
 
 export function showErrorToast(message: string): void {

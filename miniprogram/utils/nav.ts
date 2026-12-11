@@ -1,4 +1,3 @@
-
 import type { CompatInfo } from '../types';
 import { getSystemInfoSnapshot } from './wxPromise';
 
@@ -26,11 +25,13 @@ export interface ThemeBootstrap {
 }
 
 interface AppGlobalLike {
-  globalData?: {
-    compat?: CompatInfo | null;
-    navSafeTop?: number;
-    lastTabSwitchAt?: number;
-  } | undefined;
+  globalData?:
+    | {
+        compat?: CompatInfo | null;
+        navSafeTop?: number;
+        lastTabSwitchAt?: number;
+      }
+    | undefined;
 }
 
 export function getThemeBootstrap(): ThemeBootstrap {

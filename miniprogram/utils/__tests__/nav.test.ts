@@ -1,4 +1,3 @@
-
 import { computeNavSafeTop, isRecentTabSwitch } from '../nav';
 
 function setupWx(impl: {
@@ -10,7 +9,12 @@ function setupWx(impl: {
   const g = globalThis as unknown as { wx?: Record<string, unknown> };
   const wxMock: Record<string, unknown> = {};
   if (impl.rectFn !== false) {
-    wxMock.getMenuButtonBoundingClientRect = (): { top: number; bottom: number; width: number; height: number } => {
+    wxMock.getMenuButtonBoundingClientRect = (): {
+      top: number;
+      bottom: number;
+      width: number;
+      height: number;
+    } => {
       if (!impl.rect) throw new Error('rect unavailable');
       return impl.rect;
     };
@@ -18,9 +22,15 @@ function setupWx(impl: {
   if (impl.hasSnapshotAPIs) {
     wxMock.getAppBaseInfo = (): { SDKVersion: string } => ({ SDKVersion: '3.0.0' });
     wxMock.getDeviceInfo = (): { platform: string } => ({ platform: 'devtools' });
-    wxMock.getWindowInfo = (): { statusBarHeight: number } => ({ statusBarHeight: impl.statusBarHeight ?? 0 });
+    wxMock.getWindowInfo = (): { statusBarHeight: number } => ({
+      statusBarHeight: impl.statusBarHeight ?? 0,
+    });
   } else {
-    wxMock.getSystemInfoSync = (): { platform: string; SDKVersion: string; statusBarHeight: number } => ({
+    wxMock.getSystemInfoSync = (): {
+      platform: string;
+      SDKVersion: string;
+      statusBarHeight: number;
+    } => ({
       platform: 'devtools',
       SDKVersion: '3.0.0',
       statusBarHeight: impl.statusBarHeight ?? 0,

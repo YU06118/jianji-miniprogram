@@ -1,4 +1,3 @@
-
 import type { BillRecord, RecordType } from '../types';
 import { isValidDate, monthOfDate, nowISOWithMs } from '../utils/date';
 import { createId } from '../utils/id';
@@ -37,20 +36,23 @@ export function createRecord(input: CreateRecordInput): BillRecord {
     createdAtMs: now.ms,
     updatedAtMs: now.ms,
   };
-  const all = readAllRecords(); 
+  const all = readAllRecords();
   saveRecords([record, ...all]);
   return record;
 }
 
 export function updateRecord(id: string, patch: Partial<CreateRecordInput>): BillRecord | null {
-  const all = readAllRecords(); 
+  const all = readAllRecords();
   const idx = all.findIndex((r) => r._id === id);
-  if (idx < 0 || all[idx].isDeleted) return null; 
+  if (idx < 0 || all[idx].isDeleted) return null;
   if (patch.date !== undefined && !isValidDate(patch.date)) {
     throw new Error('日期非法');
   }
-  if (patch.amountInCents !== undefined && !Number.isSafeInteger(patch.amountInCents)) {
-    throw new Error('金额必须为整数分');
+  if (
+    patch.amountInCents !== undefined &&
+    (!Number.isSafeInteger(patch.amountInCents) || patch.amountInCents < 0)
+  ) {
+    throw new Error('金额必须为非负整数分');
   }
   const now = nowISOWithMs();
   const updated: BillRecord = {
@@ -65,9 +67,9 @@ export function updateRecord(id: string, patch: Partial<CreateRecordInput>): Bil
 }
 
 export function deleteRecord(id: string): boolean {
-  const all = readAllRecords(); 
+  const all = readAllRecords();
   const idx = all.findIndex((r) => r._id === id);
-  if (idx < 0 || all[idx].isDeleted) return false; 
+  if (idx < 0 || all[idx].isDeleted) return false;
   const now = nowISOWithMs();
   all[idx] = { ...all[idx], isDeleted: true, updatedAt: now.iso, updatedAtMs: now.ms };
   saveRecords(all);
@@ -81,6 +83,9 @@ export function getRecord(id: string): BillRecord | null {
 export interface DayGroup {
   date: string;
   records: BillRecord[];
+  expenseInCents: number;
+  incomeInCents: number;
+  /** 支出小计，与 expenseInCents 同值（保留旧字段名，避免既有调用点改动） */
   totalInCents: number;
 }
 
@@ -120,9 +125,13 @@ export function groupByDay(records: BillRecord[]): DayGroup[] {
   });
   return Array.from(map.entries())
     .sort(([a], [b]) => (a > b ? -1 : 1))
-    .map(([date, list]) => ({
-      date,
-      records: list,
-      totalInCents: list.reduce((sum, r) => sum + r.amountInCents, 0),
-    }));
+    .map(([date, list]) => {
+      const expenseInCents = list
+        .filter((r) => r.type === 'expense')
+        .reduce((sum, r) => sum + r.amountInCents, 0);
+      const incomeInCents = list
+        .filter((r) => r.type === 'income')
+        .reduce((sum, r) => sum + r.amountInCents, 0);
+      return { date, records: list, expenseInCents, incomeInCents, totalInCents: expenseInCents };
+    });
 }

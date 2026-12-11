@@ -1,4 +1,3 @@
-
 import type { BillRecord, CompatInfo } from '../../types';
 import {
   writeExportFile,
@@ -54,12 +53,6 @@ function buildDedupeBases(records: readonly BillRecord[]): ImportBases {
     buckets.set(key, (buckets.get(key) ?? 0) + 1);
   }
   return { txnIds, buckets };
-}
-
-function formatCents(cents: number): string {
-  const sign = cents < 0 ? '-' : '';
-  const abs = Math.abs(cents);
-  return `${sign}${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
 }
 
 function classifyExtension(fileName: string): ErrorCode | null {
@@ -168,7 +161,6 @@ Page({
     preview: null as PreviewResult | null,
     previewTitle: '微信账单',
     expanded: false,
-    pasteMode: false,
     pasteText: '',
     importing: false,
   },
@@ -190,8 +182,6 @@ Page({
       budgetCount: loadBudgets().length,
     });
   },
-
-
 
   async onExport(): Promise<void> {
     let filePath: string;
@@ -235,7 +225,6 @@ Page({
     if (!ok) showErrorToast('复制失败，请手动复制弹窗中的文件路径');
   },
 
-
   async onImport(): Promise<void> {
     if (isImporting) return;
     const path = await chooseImportFile();
@@ -278,9 +267,6 @@ Page({
     }
   },
 
-
-
-
   async onImportWechat(): Promise<void> {
     if (isImporting) return;
     const picked = await chooseCsvFile();
@@ -297,7 +283,6 @@ Page({
       reportError('readCsvText', error, FAILURE_COPY[ErrorCode.PARSE_ABORTED]);
     }
   },
-
 
   onPasteInput(event: { detail: { value: string } }): void {
     this.setData({ pasteText: event.detail.value });
@@ -357,9 +342,8 @@ Page({
   },
 
   onMergeCancel(): void {
-    this.setData({ mergeShow: false, preview: null, pasteMode: false });
+    this.setData({ mergeShow: false, preview: null });
   },
-
 
   onMergeConfirm(): void {
     const preview = this.data.preview;
@@ -400,24 +384,14 @@ Page({
         return;
       }
       showSuccessToast(`导入 ${result.actualAdded} 笔`);
-      this.setData({ mergeShow: false, preview: null, pasteMode: false });
-      try {
-        this.refreshCounts();
-      } catch (error) {
-
-        console.error('[JJ] refreshCounts after import failed', error);
-      }
+      this.setData({ mergeShow: false, preview: null });
+      this.refreshCounts();
     } catch (error) {
       reportError('wechatImport', error, FAILURE_COPY[ErrorCode.PARSE_ABORTED]);
     } finally {
       isImporting = false;
       this.setData({ importing: false });
     }
-  },
-
-
-  formatCents(cents: number): string {
-    return formatCents(cents);
   },
 
   goToCloud(): void {

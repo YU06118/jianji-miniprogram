@@ -1,4 +1,3 @@
-
 export const TOKEN_ACCENT = '#8B7BE8';
 export const TOKEN_PURPLE_2 = '#5E4FB5';
 export const TOKEN_PURPLE_3 = '#2A2145';

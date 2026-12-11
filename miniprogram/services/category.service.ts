@@ -1,8 +1,13 @@
-
 import type { Account, RecordType } from '../types';
 import { createId } from '../utils/id';
 import { loadAccounts, readAllAccounts, saveAccounts } from '../utils/storage';
-import { TOKEN_ACCENT, TOKEN_BRAND, TOKEN_INCOME, TOKEN_PURPLE_2, TOKEN_PURPLE_3 } from '../utils/tokens';
+import {
+  TOKEN_ACCENT,
+  TOKEN_BRAND,
+  TOKEN_INCOME,
+  TOKEN_PURPLE_2,
+  TOKEN_PURPLE_3,
+} from '../utils/tokens';
 
 export const PRESET_ACCOUNTS: ReadonlyArray<{
   name: string;
@@ -75,7 +80,10 @@ export function createAccount(input: {
   return account;
 }
 
-export function updateAccount(id: string, patch: Partial<Pick<Account, 'name' | 'icon' | 'color'>>): void {
+export function updateAccount(
+  id: string,
+  patch: Partial<Pick<Account, 'name' | 'icon' | 'color'>>
+): void {
   const all = readAllAccounts();
   const idx = all.findIndex((a) => a._id === id);
   if (idx < 0 || all[idx].isDeleted) return;
@@ -92,13 +100,27 @@ export function deleteAccount(id: string): boolean {
   return true;
 }
 
+const TYPE_ORDER: readonly RecordType[] = ['expense', 'income'];
+
+// 页面只提交当前类型的 id，因此按类型分段重编号：支出占 0..n-1，收入接在后面，
+// 保证全局 sortOrder 唯一升序，未提交的类型保持原有相对顺序。
 export function reorderAccounts(ids: string[]): void {
   const all = readAllAccounts();
   const orderMap = new Map(ids.map((id, index) => [id, index]));
-  all.forEach((a) => {
-    if (a.isDeleted) return;
-    const next = orderMap.get(a._id);
-    if (next !== undefined) a.sortOrder = next;
+  const now = new Date().toISOString();
+  let cursor = 0;
+  TYPE_ORDER.forEach((type) => {
+    const active = all.filter((a) => !a.isDeleted && a.type === type);
+    const rank = (a: Account): number => orderMap.get(a._id) ?? ids.length + a.sortOrder;
+    active
+      .sort((a, b) => rank(a) - rank(b) || a.sortOrder - b.sortOrder || a._id.localeCompare(b._id))
+      .forEach((a) => {
+        const next = cursor;
+        cursor += 1;
+        if (a.sortOrder === next) return;
+        a.sortOrder = next;
+        a.updatedAt = now;
+      });
   });
   saveAccounts(all);
 }

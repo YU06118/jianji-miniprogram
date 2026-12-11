@@ -1,4 +1,3 @@
-
 import { buildExportPayload, validateImport } from '../import.service';
 import type { Account, BillRecord, Budget } from '../../types';
 
@@ -35,13 +34,21 @@ const validBudget: Budget = {
   month: '2026-01',
   accountId: null,
   amountInCents: 100000,
+  isDeleted: false,
   createdAt: '',
   updatedAt: '',
+  createdAtMs: 0,
+  updatedAtMs: 0,
 };
 
 describe('validateImport', () => {
   it('合法数据通过校验', () => {
-    const result = validateImport({ schemaVersion: 1, accounts: [validAccount], records: [validRecord], budgets: [validBudget] });
+    const result = validateImport({
+      schemaVersion: 1,
+      accounts: [validAccount],
+      records: [validRecord],
+      budgets: [validBudget],
+    });
     expect(result.valid).toBe(true);
     expect(result.errors).toHaveLength(0);
     expect(result.records).toHaveLength(1);
@@ -85,6 +92,30 @@ describe('validateImport', () => {
     });
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.includes('重复'))).toBe(true);
+  });
+
+  it('旧备份预算缺少 isDeleted/时间戳仍能通过校验（由迁移补齐）', () => {
+    const legacy = {
+      _id: 'b-old',
+      month: '2026-01',
+      accountId: null,
+      amountInCents: 100000,
+      createdAt: '',
+      updatedAt: '',
+    };
+    const result = validateImport({ accounts: [], records: [], budgets: [legacy] });
+    expect(result.valid).toBe(true);
+    expect(result.budgets).toHaveLength(1);
+  });
+
+  it('预算月份非法被拒绝', () => {
+    const result = validateImport({
+      accounts: [],
+      records: [],
+      budgets: [{ ...validBudget, month: '2026-1' }],
+    });
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('budgets'))).toBe(true);
   });
 });
 

@@ -1,4 +1,3 @@
-
 import { supportsPrivacyApi } from './compat';
 import { getSystemInfoSnapshot } from './wxPromise';
 

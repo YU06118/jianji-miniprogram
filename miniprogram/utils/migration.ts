@@ -1,8 +1,7 @@
-
 import type { Account, BillRecord, Budget, SchemaMeta } from '../types';
 import { TOKEN_ACCENT } from './tokens';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export interface MigrationPayload {
   schemaVersion?: number;
@@ -51,7 +50,9 @@ function normalizeRecord(input: Partial<BillRecord>): BillRecord {
     amountInCents: Number.isSafeInteger(input.amountInCents) ? (input.amountInCents as number) : 0,
     note: typeof input.note === 'string' ? input.note : '',
     date: typeof input.date === 'string' ? input.date : '',
-    images: Array.isArray(input.images) ? input.images.filter((x): x is string => typeof x === 'string') : [],
+    images: Array.isArray(input.images)
+      ? input.images.filter((x): x is string => typeof x === 'string')
+      : [],
     isDeleted: input.isDeleted === true,
     createdAt: input.createdAt ?? new Date(createdMs).toISOString(),
     updatedAt: input.updatedAt ?? new Date(updatedMs).toISOString(),
@@ -61,19 +62,41 @@ function normalizeRecord(input: Partial<BillRecord>): BillRecord {
 }
 
 function normalizeBudget(input: Partial<Budget>): Budget {
-  const now = new Date().toISOString();
+  const now = Date.now();
+  const updatedMs =
+    typeof input.updatedAtMs === 'number'
+      ? input.updatedAtMs
+      : input.updatedAt
+        ? Date.parse(input.updatedAt) || now
+        : now;
+  const createdMs =
+    typeof input.createdAtMs === 'number'
+      ? input.createdAtMs
+      : input.createdAt
+        ? Date.parse(input.createdAt) || now
+        : now;
   return {
     ...input,
     _id: input._id ?? '',
     month: typeof input.month === 'string' ? input.month : '',
     accountId: typeof input.accountId === 'string' ? input.accountId : null,
     amountInCents: Number.isSafeInteger(input.amountInCents) ? (input.amountInCents as number) : 0,
-    createdAt: input.createdAt ?? now,
-    updatedAt: input.updatedAt ?? now,
+    isDeleted: input.isDeleted === true,
+    createdAt: input.createdAt ?? new Date(createdMs).toISOString(),
+    updatedAt: input.updatedAt ?? new Date(updatedMs).toISOString(),
+    createdAtMs: createdMs,
+    updatedAtMs: updatedMs,
   };
 }
 
-export function migratePayload(raw: MigrationPayload, target: number = CURRENT_SCHEMA_VERSION): MigrationPayload {
+export function normalizeBudgets(input: readonly Partial<Budget>[]): Budget[] {
+  return input.map(normalizeBudget);
+}
+
+export function migratePayload(
+  raw: MigrationPayload,
+  target: number = CURRENT_SCHEMA_VERSION
+): MigrationPayload {
   const current = typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 0;
   if (current > target) {
     return { ...raw };
@@ -82,7 +105,10 @@ export function migratePayload(raw: MigrationPayload, target: number = CURRENT_S
   if (current < 1) {
     migrated.accounts = (raw.accounts ?? []).map(normalizeAccount);
     migrated.records = (raw.records ?? []).map(normalizeRecord);
-    migrated.budgets = (raw.budgets ?? []).map(normalizeBudget);
+  }
+  // v2：预算补墓碑标记与毫秒时间戳，供云同步比较，老数据默认未删除
+  if (current < 2) {
+    migrated.budgets = normalizeBudgets(raw.budgets ?? []);
   }
   migrated.schemaVersion = target;
   return migrated;

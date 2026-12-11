@@ -1,4 +1,3 @@
-
 const MAX_INTEGER_DIGITS = 9;
 
 export function sanitizeAmountInput(raw: string): string | null {

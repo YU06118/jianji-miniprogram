@@ -1,9 +1,13 @@
-
 import type { Account, BillRecord, CompatInfo, RecordType } from '../../types';
 import { listAccounts, ensurePresetAccounts } from '../../services/category.service';
 import { createRecord, getRecord, updateRecord } from '../../services/record.service';
 import { todayISO8 } from '../../utils/date';
-import { canSaveAmount, formatYuan, parseAmountToCents, sanitizeAmountInput } from '../../utils/money';
+import {
+  canSaveAmount,
+  formatYuan,
+  parseAmountToCents,
+  sanitizeAmountInput,
+} from '../../utils/money';
 import { getThemeBootstrap } from '../../utils/nav';
 import { pickAndCompressImages } from '../../utils/image';
 import { showErrorToast, showSuccessToast } from '../../utils/logger';
@@ -11,7 +15,6 @@ import { showErrorToast, showSuccessToast } from '../../utils/logger';
 interface EditorData {
   compat: CompatInfo | null;
   navSafeTop: number;
-  today: string;
   dateWheelShow: boolean;
   todayPressed: boolean;
   editId: string;
@@ -19,7 +22,6 @@ interface EditorData {
   accounts: Account[];
   selectedAccountId: string;
   amountText: string;
-  amountEditing: boolean;
   keyboardOffset: number;
   canSave: boolean;
   date: string;
@@ -30,11 +32,20 @@ interface EditorData {
 
 const EXIT_DURATION = 320;
 
+// 输入框显示值与 amountText 必须一致：非法字符与超限部分直接截断，不留隐形差异
+function clampAmountText(raw: string): string {
+  const cleaned = raw.replace(/[^\d.]/g, '').replace(/^0+(?=\d)/, '');
+  let candidate = cleaned;
+  while (candidate.length > 0 && sanitizeAmountInput(candidate) === null) {
+    candidate = candidate.slice(0, -1);
+  }
+  return candidate;
+}
+
 Page({
   data: {
     compat: null,
     navSafeTop: 0,
-    today: '',
     dateWheelShow: false,
     todayPressed: false,
     editId: '',
@@ -42,7 +53,6 @@ Page({
     accounts: [] as Account[],
     selectedAccountId: '',
     amountText: '',
-    amountEditing: false,
     keyboardOffset: 0,
     canSave: false,
     date: '',
@@ -52,22 +62,19 @@ Page({
   } as EditorData,
 
   onLoad(options: { id?: string }): void {
+    this.setData(getThemeBootstrap());
     const accounts = ensurePresetAccounts();
     const editId = options.id ?? '';
-    let record: BillRecord | null = null;
-    if (editId) {
-      record = getRecord(editId);
-      if (!record) {
-        showErrorToast('记录不存在');
-        return;
-      }
+    const record: BillRecord | null = editId ? getRecord(editId) : null;
+    if (editId && !record) {
+      showErrorToast('记录不存在');
+      wx.navigateBack();
+      return;
     }
     const type: RecordType = record?.type ?? 'expense';
     const selectedAccountId = record?.accountId ?? accounts.find((a) => a.type === type)?._id ?? '';
     const amountText = record ? formatYuan(record.amountInCents) : '';
     this.setData({
-      ...getThemeBootstrap(),
-      today: todayISO8(),
       editId,
       type,
       accounts: accounts.filter((a) => a.type === type),
@@ -106,20 +113,14 @@ Page({
   },
 
   onAmountInput(event: { detail: { value: string } }): void {
-    const clean = sanitizeAmountInput(event.detail.value);
-    if (clean === null) return;
-    this.setData({ amountText: clean, amountEditing: true });
+    this.setData({ amountText: clampAmountText(event.detail.value) });
     this.syncCanSave();
-  },
-
-  onAmountFocus(): void {
-    this.setData({ amountEditing: true });
   },
 
   onAmountBlur(): void {
     const cents = parseAmountToCents(this.data.amountText);
     const formatted = cents !== null && cents > 0 ? formatYuan(cents) : '';
-    this.setData({ amountText: formatted, amountEditing: false });
+    this.setData({ amountText: formatted });
     this.syncCanSave();
   },
 
@@ -132,7 +133,6 @@ Page({
   },
 
   onOpenDate(): void {
-    console.error('[JJ] open date');
     this.setData({ dateWheelShow: true });
   },
 
@@ -176,6 +176,7 @@ Page({
   },
 
   onSave(): void {
+    if (this.data.closing) return;
     const cents = parseAmountToCents(this.data.amountText);
     if (cents === null || cents <= 0) {
       showErrorToast('请输入有效金额');
@@ -193,6 +194,7 @@ Page({
       date: this.data.date,
       images: this.data.images,
     };
+    this.setData({ closing: true });
     try {
       if (this.data.editId) {
         updateRecord(this.data.editId, payload);
@@ -200,8 +202,9 @@ Page({
         createRecord(payload);
       }
       showSuccessToast(this.data.editId ? '已更新' : '已记录');
-      this.closeWithAnimation();
+      this.scheduleExit();
     } catch (error) {
+      this.setData({ closing: false });
       showErrorToast(error instanceof Error ? error.message : '保存失败');
     }
   },
@@ -211,9 +214,16 @@ Page({
   },
 
   closeWithAnimation(): void {
-    if (this.data.closing) return; 
+    if (this.data.closing) return;
     this.setData({ closing: true });
-    (this as { _exitTimer?: ReturnType<typeof setTimeout> })._exitTimer = setTimeout(() => {
+    this.scheduleExit();
+  },
+
+  scheduleExit(): void {
+    const self = this as { _exitTimer?: ReturnType<typeof setTimeout> };
+    if (self._exitTimer !== undefined) return;
+    self._exitTimer = setTimeout(() => {
+      self._exitTimer = undefined;
       wx.navigateBack();
     }, EXIT_DURATION);
   },

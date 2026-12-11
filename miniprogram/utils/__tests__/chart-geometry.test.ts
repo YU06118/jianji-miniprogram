@@ -1,4 +1,3 @@
-
 import { DONUT_START, polarToXY, toBars, toDonutSegments } from '../chart-geometry';
 
 describe('toDonutSegments', () => {

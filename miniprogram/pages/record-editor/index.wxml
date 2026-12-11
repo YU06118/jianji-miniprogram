@@ -30,7 +30,6 @@
         cursor-spacing="24"
         confirm-type="done"
         bindinput="onAmountInput"
-        bindfocus="onAmountFocus"
         bindblur="onAmountBlur"
       />
     </view>
@@ -60,7 +59,6 @@
       </view>
       <view
         class="editor-meta__today {{todayPressed ? 'editor-meta__today--pressed' : ''}}"
-        data-key="today"
         catch:touchstart="onTodayTouchStart"
         catch:touchend="onTodayTouchEnd"
         catch:touchcancel="onTodayTouchEnd"

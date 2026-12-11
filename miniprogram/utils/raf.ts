@@ -1,4 +1,3 @@
-
 declare const requestAnimationFrame: ((callback: () => void) => number) | undefined;
 declare const cancelAnimationFrame: ((id: number) => void) | undefined;
 

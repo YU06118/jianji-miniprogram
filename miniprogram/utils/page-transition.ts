@@ -1,4 +1,3 @@
-
 const TAB_SWITCH_WINDOW_MS = 800;
 
 export function playPageEnter(page: unknown): void {
@@ -17,13 +16,16 @@ export function exitAndBack(): void {
     return;
   }
   const current = pages[pages.length - 1] as unknown as { _exitRequested?: boolean };
-  if (current._exitRequested) return; 
+  if (current._exitRequested) return;
   current._exitRequested = true;
   wx.navigateBack();
 }
 
 export function playTabEnter(page: unknown): void {
-  const target = page as { data?: { enterSeq?: number }; setData?: (data: Record<string, unknown>) => void };
+  const target = page as {
+    data?: { enterSeq?: number };
+    setData?: (data: Record<string, unknown>) => void;
+  };
   if (!target?.setData) return;
   const app = getApp<{ globalData?: { lastTabSwitchAt?: number } }>();
   const switchedAt = app.globalData?.lastTabSwitchAt ?? 0;
