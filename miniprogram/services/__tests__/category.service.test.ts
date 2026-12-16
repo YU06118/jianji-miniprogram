@@ -5,6 +5,7 @@ import {
   ensurePresetAccounts,
   createAccount,
   deleteAccount,
+  updateAccount,
   reorderAccounts,
   listAccounts,
 } from '../category.service';
@@ -175,5 +176,82 @@ describe('category.service', () => {
       .sort((a, b) => a - b);
     expect(orders).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(listAccounts().some((a) => a.name === '宠物')).toBe(false);
+  });
+});
+
+describe('F10 二级分类', () => {
+  let adapter: ReturnType<typeof memoryAdapter>;
+
+  beforeEach(() => {
+    adapter = memoryAdapter();
+    setStorageAdapter(adapter);
+    adapter.setItem(STORAGE_KEYS.accounts, JSON.stringify(buildPresetAccounts()));
+  });
+
+  it('创建子分类并归组显示在父分类之后', () => {
+    const child = createAccount({
+      name: '早餐',
+      type: 'expense',
+      icon: '🥐',
+      color: '#8B7BE8',
+      parentId: 'preset-0',
+    });
+    expect(child.parentId).toBe('preset-0');
+    const names = listAccounts('expense').map((a) => a.name);
+    expect(names[0]).toBe('餐饮');
+    expect(names[1]).toBe('早餐');
+  });
+
+  it('拒绝跨类型、三级、不存在或自身的父分类', () => {
+    expect(() =>
+      createAccount({
+        name: '错误',
+        type: 'expense',
+        icon: 'x',
+        color: '#8B7BE8',
+        parentId: 'preset-6',
+      })
+    ).toThrow();
+    expect(() =>
+      createAccount({
+        name: '错误',
+        type: 'expense',
+        icon: 'x',
+        color: '#8B7BE8',
+        parentId: 'ghost',
+      })
+    ).toThrow();
+    const child = createAccount({
+      name: '早餐',
+      type: 'expense',
+      icon: '🥐',
+      color: '#8B7BE8',
+      parentId: 'preset-0',
+    });
+    expect(() =>
+      createAccount({
+        name: '三级',
+        type: 'expense',
+        icon: 'x',
+        color: '#8B7BE8',
+        parentId: child._id,
+      })
+    ).toThrow();
+    expect(() => updateAccount(child._id, { parentId: child._id })).toThrow();
+  });
+
+  it('含子分类的父分类不能删除，也不能再设为二级分类', () => {
+    const parent = createAccount({ name: '宠物', type: 'expense', icon: '🐱', color: '#8B7BE8' });
+    const child = createAccount({
+      name: '猫粮',
+      type: 'expense',
+      icon: '🐟',
+      color: '#8B7BE8',
+      parentId: parent._id,
+    });
+    expect(deleteAccount(parent._id)).toBe(false);
+    expect(() => updateAccount(parent._id, { parentId: 'preset-0' })).toThrow();
+    expect(deleteAccount(child._id)).toBe(true);
+    expect(deleteAccount(parent._id)).toBe(true);
   });
 });

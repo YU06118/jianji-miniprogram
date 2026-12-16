@@ -3,7 +3,7 @@ import type { StorageAdapter } from '../../utils/storage';
 import { buildExportFromStorage, applyImport, classifyShareError } from '../data-io.service';
 import { validateImport } from '../import.service';
 import { CURRENT_SCHEMA_VERSION } from '../../utils/migration';
-import type { BillRecord, Budget } from '../../types';
+import type { BillRecord, Budget, RecurringRule } from '../../types';
 
 function memoryAdapter(): StorageAdapter {
   const data = new Map<string, string>();
@@ -22,6 +22,7 @@ beforeEach(() => {
   adapter.setItem(STORAGE_KEYS.records, '[]');
   adapter.setItem(STORAGE_KEYS.accounts, '[]');
   adapter.setItem(STORAGE_KEYS.budgets, '[]');
+  adapter.setItem(STORAGE_KEYS.recurring, '[]');
 });
 
 function tombstone(id: string): BillRecord {
@@ -69,6 +70,35 @@ describe('buildExportFromStorage', () => {
     const payload = buildExportFromStorage();
     expect(payload.budgets).toHaveLength(1);
     expect(payload.budgets?.[0].isDeleted).toBe(true);
+  });
+
+  it('F8 导出与导入包含周期规则墓碑', () => {
+    const rule: RecurringRule = {
+      _id: 'rc1',
+      type: 'expense',
+      accountId: 'a1',
+      amountInCents: 1000,
+      note: '房租',
+      dayOfMonth: 5,
+      startMonth: '2026-01',
+      endMonth: null,
+      enabled: false,
+      isDeleted: true,
+      createdAt: '',
+      updatedAt: '',
+      createdAtMs: 0,
+      updatedAtMs: 300,
+    };
+    adapter.setItem(STORAGE_KEYS.recurring, JSON.stringify([rule]));
+    const exported = buildExportFromStorage();
+    expect(exported.recurring).toHaveLength(1);
+    expect(exported.recurring?.[0].isDeleted).toBe(true);
+    const valid = validateImport(exported);
+    expect(valid.valid).toBe(true);
+    expect(applyImport(valid)).toBe(true);
+    const stored = JSON.parse(adapter.getItem(STORAGE_KEYS.recurring) ?? '[]') as RecurringRule[];
+    expect(stored).toHaveLength(1);
+    expect(stored[0]._id).toBe('rc1');
   });
 });
 

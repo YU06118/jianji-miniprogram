@@ -1,0 +1,72 @@
+<view class="theme-root {{pageEnterSeq === 1 ? 'anim-page-enter-a' : (pageEnterSeq === 2 ? 'anim-page-enter-b' : 'anim-page-enter-idle')}} {{compat && compat.rootClass ? compat.rootClass : ''}}" style="--nav-safe-top: {{navSafeTop}}px">
+  <view class="bg-glow" />
+  <nav-bar title="周期记账" />
+  <view class="page-content page-content--under-nav">
+    <view wx:if="{{items.length === 0}}" class="rc-empty">
+      <view>还没有周期记账</view>
+      <view class="rc-empty__hint">房租、订阅、工资等每月自动生成一笔</view>
+    </view>
+    <glass-card wx:for="{{items}}" wx:key="id" padded extClass="rc-item">
+      <view class="rc-item__main">
+        <view class="rc-item__icon">{{item.icon}}</view>
+        <view class="rc-item__body">
+          <view class="rc-item__name">{{item.name}}{{item.note ? ' · ' + item.note : ''}}</view>
+          <view class="rc-item__meta">{{item.scheduleText}} · {{item.enabledText}}</view>
+        </view>
+        <text class="rc-item__amount {{item.type === 'income' ? 'text-income' : 'text-expense'}}">{{item.type === 'income' ? '+' : '−'}} ¥{{item.amountText}}</text>
+      </view>
+      <view class="rc-item__actions">
+        <view class="rc-item__action" data-id="{{item.id}}" bindtap="onToggleEnabled">{{item.enabled ? '停用' : '启用'}}</view>
+        <view class="rc-item__action" data-id="{{item.id}}" bindtap="onEdit">编辑</view>
+        <view class="rc-item__action rc-item__action--danger" data-id="{{item.id}}" bindtap="onDelete">删除</view>
+      </view>
+    </glass-card>
+
+    <view class="rc-add">
+      <glass-button variant="primary" block bind:tapbutton="openAdd">＋ 新增周期记账</glass-button>
+    </view>
+  </view>
+
+  <glass-sheet show="{{showForm}}" title="{{editId ? '编辑周期记账' : '新增周期记账'}}" bind:close="closeForm">
+    <glass-card padded>
+      <view class="rc-form__row">
+        <text class="rc-form__label">类型</text>
+        <view class="rc-form__types">
+          <view class="rc-chip {{formType === 'expense' ? 'rc-chip--active' : ''}}" data-type="expense" bindtap="onFormTypeChange">支出</view>
+          <view class="rc-chip {{formType === 'income' ? 'rc-chip--active' : ''}}" data-type="income" bindtap="onFormTypeChange">收入</view>
+        </view>
+      </view>
+      <view class="rc-form__row">
+        <text class="rc-form__label">分类</text>
+        <picker class="rc-form__picker-wrap" range="{{formAccounts}}" range-key="name" value="{{formAccountIndex}}" bindchange="onFormAccountChange">
+          <view class="rc-form__picker">{{formAccountName}} ›</view>
+        </picker>
+      </view>
+      <view class="rc-form__row">
+        <text class="rc-form__label">金额</text>
+        <input class="rc-form__input" type="digit" value="{{formAmountText}}" placeholder="0.00" bindinput="onFormAmountInput" bindblur="onFormAmountBlur" />
+      </view>
+      <view class="rc-form__row">
+        <text class="rc-form__label">备注</text>
+        <input class="rc-form__input" value="{{formNote}}" placeholder="选填" maxlength="100" bindinput="onFormNoteInput" />
+      </view>
+      <view class="rc-form__row">
+        <text class="rc-form__label">每月日期</text>
+        <picker class="rc-form__picker-wrap" range="{{dayOptions}}" value="{{formDay - 1}}" bindchange="onFormDayChange">
+          <view class="rc-form__picker">每月 {{formDay}} 日 ›</view>
+        </picker>
+      </view>
+      <view class="rc-form__row">
+        <text class="rc-form__label">开始月份</text>
+        <picker class="rc-form__picker-wrap" mode="date" fields="month" value="{{formStartMonth}}" bindchange="onFormStartMonthChange">
+          <view class="rc-form__picker">{{formStartMonth}} ›</view>
+        </picker>
+      </view>
+      <view class="rc-form__hint">每月到指定日期会自动生成一笔账单；改小月按当月最后一天生成。</view>
+    </glass-card>
+    <view class="rc-form__actions">
+      <glass-button variant="primary" block bind:tapbutton="onSave">保存</glass-button>
+      <glass-button variant="secondary" block bind:tapbutton="closeForm">取消</glass-button>
+    </view>
+  </glass-sheet>
+</view>

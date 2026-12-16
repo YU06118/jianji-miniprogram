@@ -27,6 +27,21 @@
   margin-bottom: var(--sp-2);
 }
 
+.cat-item--child {
+  margin-left: var(--sp-5);
+}
+
+.cat-form__picker {
+  flex: 1;
+  min-width: 0;
+}
+
+.cat-form__picker-value {
+  text-align: right;
+  font-size: var(--fs-body);
+  color: var(--color-text-1);
+}
+
 .cat-item__icon {
   width: var(--sp-6);
   font-size: var(--fs-title);

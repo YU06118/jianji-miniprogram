@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "年度报告",
+  "usingComponents": {
+    "glass-card": "../../components/glass-card/index",
+    "glass-button": "../../components/glass-button/index",
+    "chart-bar": "../../components/chart-bar/index",
+    "nav-bar": "../../components/nav-bar/index"
+  }
+}

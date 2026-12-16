@@ -18,6 +18,7 @@ interface DetailData {
   date: string;
   note: string;
   images: string[];
+  tags: string[];
   notFound: boolean;
 }
 
@@ -34,6 +35,7 @@ Page({
     date: '',
     note: '',
     images: [],
+    tags: [],
     notFound: false,
   } as DetailData,
 
@@ -68,6 +70,7 @@ Page({
       date: record.date,
       note: record.note,
       images: record.images,
+      tags: record.tags ?? [],
     });
     return true;
   },
@@ -76,10 +79,24 @@ Page({
     wx.navigateTo({ url: `/pages/record-editor/index?id=${this.data.id}` });
   },
 
-  onDelete(): void {
+  onCopy(): void {
+    wx.navigateTo({ url: `/pages/record-editor/index?copyFrom=${this.data.id}` });
+  },
+
+  async onDelete(): Promise<void> {
+    const confirmed = await new Promise<boolean>((resolve) => {
+      wx.showModal({
+        title: '删除这笔记录？',
+        content: '删除后可在「我的 - 最近删除」中恢复。',
+        confirmText: '删除',
+        cancelText: '取消',
+        success: (res) => resolve(res.confirm),
+        fail: () => resolve(false),
+      });
+    });
+    if (!confirmed) return;
     deleteRecord(this.data.id);
     showSuccessToast('已删除');
-
     exitAndBack();
   },
 

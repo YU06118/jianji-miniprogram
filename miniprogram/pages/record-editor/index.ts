@@ -11,6 +11,8 @@ import {
 import { getThemeBootstrap } from '../../utils/nav';
 import { pickAndCompressImages } from '../../utils/image';
 import { showErrorToast, showSuccessToast } from '../../utils/logger';
+import { collectHistoryTags, MAX_TAGS, MAX_TAG_LENGTH, normalizeTags } from '../../utils/tags';
+import { readAllRecords } from '../../utils/storage';
 
 interface EditorData {
   compat: CompatInfo | null;
@@ -27,6 +29,10 @@ interface EditorData {
   date: string;
   note: string;
   images: string[];
+  tags: string[];
+  tagInput: string;
+  historyTags: string[];
+  tagSuggestions: string[];
   closing: boolean;
 }
 
@@ -58,22 +64,38 @@ Page({
     date: '',
     note: '',
     images: [] as string[],
+    tags: [] as string[],
+    tagInput: '',
+    historyTags: [] as string[],
+    tagSuggestions: [] as string[],
     closing: false,
   } as EditorData,
 
-  onLoad(options: { id?: string }): void {
+  onLoad(options: { id?: string; copyFrom?: string }): void {
     this.setData(getThemeBootstrap());
     const accounts = ensurePresetAccounts();
     const editId = options.id ?? '';
-    const record: BillRecord | null = editId ? getRecord(editId) : null;
-    if (editId && !record) {
-      showErrorToast('记录不存在');
-      wx.navigateBack();
-      return;
+    let record: BillRecord | null = null;
+    if (editId) {
+      record = getRecord(editId);
+      if (!record) {
+        showErrorToast('记录不存在');
+        wx.navigateBack();
+        return;
+      }
+    } else if (options.copyFrom) {
+      record = getRecord(options.copyFrom);
+      if (!record) {
+        showErrorToast('记录不存在');
+        wx.navigateBack();
+        return;
+      }
     }
     const type: RecordType = record?.type ?? 'expense';
     const selectedAccountId = record?.accountId ?? accounts.find((a) => a.type === type)?._id ?? '';
     const amountText = record ? formatYuan(record.amountInCents) : '';
+    const tags = normalizeTags(record?.tags);
+    const historyTags = collectHistoryTags(readAllRecords(), 20);
     this.setData({
       editId,
       type,
@@ -84,6 +106,10 @@ Page({
       date: record?.date ?? todayISO8(),
       note: record?.note ?? '',
       images: record?.images ?? [],
+      tags,
+      tagInput: '',
+      historyTags,
+      tagSuggestions: historyTags.filter((t) => !tags.includes(t)).slice(0, 12),
     });
     const self = this as { _kbHandler?: (event: { height: number }) => void };
     self._kbHandler = (event: { height: number }) => this.onKeyboardHeightChange(event);
@@ -132,6 +158,63 @@ Page({
     this.setData({ note: event.detail.value.slice(0, 100) });
   },
 
+  onTagInput(event: { detail: { value: string } }): void {
+    const tagInput = event.detail.value.slice(0, MAX_TAG_LENGTH);
+    this.setData({
+      tagInput,
+      tagSuggestions: this.data.historyTags
+        .filter(
+          (t) =>
+            !this.data.tags.includes(t) && (tagInput.trim() === '' || t.includes(tagInput.trim()))
+        )
+        .slice(0, 12),
+    });
+  },
+
+  addTagValue(raw: string): void {
+    const tag = normalizeTags([raw])[0];
+    if (!tag) {
+      this.setData({ tagInput: '' });
+      return;
+    }
+    if (this.data.tags.includes(tag)) {
+      this.setData({ tagInput: '' });
+      return;
+    }
+    if (this.data.tags.length >= MAX_TAGS) {
+      showErrorToast(`最多添加 ${MAX_TAGS} 个标签`);
+      return;
+    }
+    const tags = [...this.data.tags, tag];
+    this.setData({
+      tags,
+      tagInput: '',
+      tagSuggestions: this.data.historyTags.filter((t) => !tags.includes(t)).slice(0, 12),
+    });
+  },
+
+  onAddTag(): void {
+    this.addTagValue(this.data.tagInput);
+  },
+
+  onPickTag(event: { currentTarget: { dataset: { tag: string } } }): void {
+    this.addTagValue(event.currentTarget.dataset.tag);
+  },
+
+  onRemoveTag(event: { currentTarget: { dataset: { tag: string } } }): void {
+    const tags = this.data.tags.filter((t) => t !== event.currentTarget.dataset.tag);
+    this.setData({
+      tags,
+      tagSuggestions: this.data.historyTags
+        .filter(
+          (t) =>
+            !tags.includes(t) &&
+            (this.data.tagInput.trim() === '' || t.includes(this.data.tagInput.trim()))
+        )
+        .slice(0, 12),
+    });
+  },
+
   onOpenDate(): void {
     this.setData({ dateWheelShow: true });
   },
@@ -175,25 +258,39 @@ Page({
     this.setData({ images });
   },
 
-  onSave(): void {
-    if (this.data.closing) return;
+  collectPayload(): {
+    accountId: string;
+    type: RecordType;
+    amountInCents: number;
+    note: string;
+    date: string;
+    images: string[];
+    tags: string[];
+  } | null {
     const cents = parseAmountToCents(this.data.amountText);
     if (cents === null || cents <= 0) {
       showErrorToast('请输入有效金额');
-      return;
+      return null;
     }
     if (!this.data.selectedAccountId) {
       showErrorToast('请选择分类');
-      return;
+      return null;
     }
-    const payload = {
+    return {
       accountId: this.data.selectedAccountId,
       type: this.data.type,
       amountInCents: cents,
       note: this.data.note.trim(),
       date: this.data.date,
       images: this.data.images,
+      tags: this.data.tags,
     };
+  },
+
+  onSave(): void {
+    if (this.data.closing) return;
+    const payload = this.collectPayload();
+    if (!payload) return;
     this.setData({ closing: true });
     try {
       if (this.data.editId) {
@@ -205,6 +302,28 @@ Page({
       this.scheduleExit();
     } catch (error) {
       this.setData({ closing: false });
+      showErrorToast(error instanceof Error ? error.message : '保存失败');
+    }
+  },
+
+  onSaveAndAgain(): void {
+    if (this.data.closing || this.data.editId) return;
+    const payload = this.collectPayload();
+    if (!payload) return;
+    try {
+      createRecord(payload);
+      this.setData({
+        amountText: '',
+        note: '',
+        images: [],
+        tags: [],
+        tagInput: '',
+        tagSuggestions: this.data.historyTags.slice(0, 12),
+        canSave: false,
+        keyboardOffset: 0,
+      });
+      showSuccessToast('已记录，继续记下一笔');
+    } catch (error) {
       showErrorToast(error instanceof Error ? error.message : '保存失败');
     }
   },

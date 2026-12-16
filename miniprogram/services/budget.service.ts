@@ -1,6 +1,6 @@
 import type { Account, BillRecord, Budget } from '../types';
-import { monthOfDate } from '../utils/date';
-import { loadBudgets, readAllBudgets, saveBudgets } from '../utils/storage';
+import { daysInMonth, monthOfDate, shiftMonth } from '../utils/date';
+import { loadAccounts, loadBudgets, readAllBudgets, saveBudgets } from '../utils/storage';
 import { createId } from '../utils/id';
 
 export const WARNING_RATIO = 0.8;
@@ -59,6 +59,53 @@ export function removeBudget(month: string, accountId: string | null): boolean {
   return true;
 }
 
+export interface CopyBudgetResult {
+  copied: number;
+  skipped: number;
+}
+
+export function copyBudgetsFromPreviousMonth(targetMonth: string): CopyBudgetResult {
+  if (!/^\d{4}-\d{2}$/.test(targetMonth)) throw new Error('月份格式非法');
+  const previousMonth = shiftMonth(targetMonth, -1);
+  const all = readAllBudgets();
+  const activeAccountIds = new Set(
+    loadAccounts()
+      .filter((a) => a.type === 'expense' && !a.parentId)
+      .map((a) => a._id)
+  );
+  const occupied = new Set<string>();
+  all.forEach((b) => {
+    if (b.month === targetMonth && !b.isDeleted) occupied.add(b.accountId ?? '__total__');
+  });
+  let copied = 0;
+  let skipped = 0;
+  all.forEach((b) => {
+    if (b.month !== previousMonth || b.isDeleted) return;
+    const key = b.accountId ?? '__total__';
+    const accountOk = b.accountId === null || activeAccountIds.has(b.accountId);
+    if (!accountOk || occupied.has(key)) {
+      skipped += 1;
+      return;
+    }
+    upsertBudget(targetMonth, b.accountId, b.amountInCents);
+    occupied.add(key);
+    copied += 1;
+  });
+  return { copied, skipped };
+}
+
+export function dailyAllowance(remainInCents: number, month: string, todayISO: string): number {
+  if (!Number.isFinite(remainInCents) || remainInCents <= 0) return 0;
+  const [year, monthNumber] = month.split('-').map(Number);
+  const todayMonth = todayISO.slice(0, 7);
+  if (month < todayMonth) return 0;
+  const totalDays = daysInMonth(year, monthNumber);
+  const remainDays =
+    month === todayMonth ? totalDays - Number(todayISO.slice(8, 10)) + 1 : totalDays;
+  if (remainDays <= 0) return 0;
+  return Math.floor(remainInCents / remainDays);
+}
+
 export function budgetsOfMonth(month: string): Budget[] {
   return loadBudgets().filter((b) => b.month === month);
 }
@@ -90,14 +137,24 @@ export function computeProgress(
     (r) => !r.isDeleted && r.type === 'expense' && monthOfDate(r.date) === month
   );
   const accountMap = new Map(accounts.filter((a) => !a.isDeleted).map((a) => [a._id, a]));
+  const childIdsByParent = new Map<string, Set<string>>();
+  accounts
+    .filter((a) => !a.isDeleted && a.parentId)
+    .forEach((a) => {
+      const parentId = a.parentId as string;
+      const bucket = childIdsByParent.get(parentId) ?? new Set<string>();
+      bucket.add(a._id);
+      childIdsByParent.set(parentId, bucket);
+    });
   const totalSpent = spent.reduce((sum, r) => sum + r.amountInCents, 0);
 
   return monthBudgets.map((b) => {
     const isTotal = b.accountId === null;
+    const childIds = b.accountId ? childIdsByParent.get(b.accountId) : undefined;
     const spentInCents = isTotal
       ? totalSpent
       : spent
-          .filter((r) => r.accountId === b.accountId)
+          .filter((r) => r.accountId === b.accountId || (childIds?.has(r.accountId) ?? false))
           .reduce((sum, r) => sum + r.amountInCents, 0);
     const ratio = b.amountInCents > 0 ? spentInCents / b.amountInCents : 0;
     const acc = b.accountId ? accountMap.get(b.accountId) : undefined;

@@ -1,0 +1,146 @@
+.rc-empty {
+  text-align: center;
+  font-size: var(--fs-body);
+  color: var(--color-text-2);
+  padding: var(--sp-7) 0;
+}
+
+.rc-empty__hint {
+  font-size: var(--fs-caption);
+  color: var(--color-text-3);
+  margin-top: var(--sp-2);
+}
+
+.rc-item {
+  margin-bottom: var(--sp-3);
+}
+
+.rc-item__main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.rc-item__icon {
+  width: var(--sp-6);
+  text-align: center;
+  font-size: var(--fs-title);
+}
+
+.rc-item__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.rc-item__name {
+  font-size: var(--fs-body);
+  color: var(--color-text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rc-item__meta {
+  font-size: var(--fs-caption);
+  color: var(--color-text-3);
+  margin-top: var(--sp-1);
+}
+
+.rc-item__amount {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.rc-item__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.rc-item__action {
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-glass-fill);
+  color: var(--color-text-2);
+  font-size: var(--fs-caption);
+}
+
+.rc-item__action--danger {
+  color: var(--color-expense);
+}
+
+.rc-add {
+  margin-top: var(--sp-5);
+}
+
+.rc-form__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--sp-7);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.rc-form__row:last-of-type {
+  border-bottom: none;
+}
+
+.rc-form__label {
+  flex-shrink: 0;
+  font-size: var(--fs-body);
+  color: var(--color-text-2);
+}
+
+.rc-form__types {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+.rc-chip {
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-caption);
+  color: var(--color-text-2);
+  background: var(--color-glass-fill);
+}
+
+.rc-chip--active {
+  color: var(--color-accent);
+  background: var(--color-glass-highlight);
+}
+
+.rc-form__picker-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.rc-form__picker {
+  text-align: right;
+  font-size: var(--fs-body);
+  color: var(--color-text-1);
+}
+
+.rc-form__input {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: var(--fs-body);
+  color: var(--color-text-1);
+}
+
+.rc-form__hint {
+  font-size: var(--fs-caption);
+  color: var(--color-text-3);
+  margin-top: var(--sp-3);
+}
+
+.rc-form__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}

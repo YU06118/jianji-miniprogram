@@ -20,6 +20,10 @@
   margin-top: var(--sp-1);
 }
 
+.budget-head__copy {
+  margin-top: var(--sp-3);
+}
+
 .budget-list {
   margin-bottom: var(--sp-4);
   max-height: 30vh;

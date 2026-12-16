@@ -1,0 +1,70 @@
+<view class="theme-root {{pageEnterSeq === 1 ? 'anim-page-enter-a' : (pageEnterSeq === 2 ? 'anim-page-enter-b' : 'anim-page-enter-idle')}} {{compat && compat.rootClass ? compat.rootClass : ''}}" style="--nav-safe-top: {{navSafeTop}}px">
+  <view class="bg-glow" />
+  <nav-bar title="年度报告" />
+  <view class="page-content page-content--under-nav page-stack">
+    <view class="ar-year">
+      <view class="ar-year__btn" bindtap="onPrevYear">‹</view>
+      <text class="ar-year__text num">{{yearText}} 年</text>
+      <view class="ar-year__btn" bindtap="onNextYear">›</view>
+    </view>
+
+    <glass-card wx:if="{{!hasData}}" padded>
+      <view class="ar-empty">
+        <view class="ar-empty__title">{{yearText}} 年还没有账单</view>
+        <view class="ar-empty__hint">记过几笔之后，再来看看这一年的收支全貌</view>
+      </view>
+    </glass-card>
+
+    <block wx:else>
+      <glass-card padded>
+        <view class="ar-label">全年总支出</view>
+        <view class="ar-hero num">¥{{expenseText}}</view>
+        <view class="ar-sub">
+          <view>收入 ¥{{incomeText}}</view>
+          <view class="{{balanceNegative ? 'text-expense' : 'text-income'}}">结余 ¥{{balanceText}}</view>
+        </view>
+        <view class="ar-meta">记账 {{recordCount}} 笔 · 活跃 {{activeDays}} 天 · 月均支出 ¥{{monthlyAverageText}}</view>
+      </glass-card>
+
+      <glass-card padded>
+        <view class="ar-card__title">月度支出</view>
+        <chart-bar bars="{{monthlyBars}}" highlightThreshold="{{highlightMonth}}" />
+      </glass-card>
+
+      <glass-card padded>
+        <view class="ar-card__title">支出分类 TOP 5</view>
+        <view wx:if="{{topCategories.length === 0}}" class="ar-hint">这一年还没有支出</view>
+        <view class="ar-cat" wx:for="{{topCategories}}" wx:key="accountId">
+          <view class="ar-cat__dot" style="background: {{item.color}}" />
+          <view class="ar-cat__body">
+            <view class="ar-cat__name">{{item.name}}</view>
+            <view class="ar-cat__meta">{{item.count}} 笔 · {{item.percentText}}</view>
+          </view>
+          <text class="ar-cat__amount num">¥{{item.amountText}}</text>
+        </view>
+      </glass-card>
+
+      <glass-card padded>
+        <view class="ar-card__title">单日最高支出</view>
+        <view class="ar-maxday">{{maxDayText}}</view>
+      </glass-card>
+
+      <glass-card padded>
+        <view class="ar-card__title">年度大额支出 TOP 5</view>
+        <view wx:if="{{topRecords.length === 0}}" class="ar-hint">这一年还没有支出</view>
+        <view class="ar-rec" wx:for="{{topRecords}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenRecord">
+          <view class="ar-rec__body">
+            <view class="ar-rec__name">{{item.name}} · {{item.note}}</view>
+            <view class="ar-rec__date">{{item.date}}</view>
+          </view>
+          <text class="ar-rec__amount num">¥{{item.amountText}}</text>
+        </view>
+      </glass-card>
+    </block>
+
+    <view class="ar-export">
+      <glass-button variant="primary" block disabled="{{!hasData || exporting}}" bind:tapbutton="onExportImage">{{exporting ? '生成中…' : '保存年度报告长图'}}</glass-button>
+    </view>
+  </view>
+  <canvas type="2d" id="report-canvas" class="ar-canvas-hidden" />
+</view>

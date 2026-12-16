@@ -1,0 +1,20 @@
+<view class="theme-root {{pageEnterSeq === 1 ? 'anim-page-enter-a' : (pageEnterSeq === 2 ? 'anim-page-enter-b' : 'anim-page-enter-idle')}} {{compat && compat.rootClass ? compat.rootClass : ''}}" style="--nav-safe-top: {{navSafeTop}}px">
+  <view class="bg-glow" />
+  <nav-bar title="最近删除" />
+  <view class="page-content page-content--under-nav">
+    <view wx:if="{{items.length === 0}}" class="trash-empty">暂无删除的记录</view>
+    <glass-card wx:for="{{items}}" wx:key="id" padded extClass="trash-item">
+      <view class="trash-item__main">
+        <view class="trash-item__icon">{{item.icon}}</view>
+        <view class="trash-item__body">
+          <view class="trash-item__name">{{item.name}}{{item.note ? ' · ' + item.note : ''}}</view>
+          <view class="trash-item__meta">账单日期 {{item.date}}{{item.deletedAt ? ' · 删除于 ' + item.deletedAt : ''}}</view>
+        </view>
+        <text class="trash-item__amount {{item.type === 'income' ? 'trash-item__amount--income' : ''}}">{{item.type === 'income' ? '+' : '−'}} ¥{{item.amountText}}</text>
+      </view>
+      <view class="trash-item__action" data-id="{{item.id}}" bindtap="onRestore">
+        <glass-button variant="secondary" block>恢复</glass-button>
+      </view>
+    </glass-card>
+  </view>
+</view>

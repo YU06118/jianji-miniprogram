@@ -1,11 +1,13 @@
-import type { Account, BillRecord, Budget } from '../types';
+import type { Account, BillRecord, Budget, RecurringRule } from '../types';
 import {
   readAllRecords,
   readAllAccounts,
   readAllBudgets,
+  readAllRecurring,
   saveRecords,
   saveAccounts,
   saveBudgets,
+  saveRecurring,
   getSetting,
   setSetting,
   STORAGE_KEYS,
@@ -17,6 +19,9 @@ const SYNC_ENABLED_KEY = 'cloudSyncEnabled';
 const LAST_AT_KEY = 'cloudSyncLastAt';
 const LAST_ERROR_KEY = 'cloudSyncLastError';
 const LAST_WARN_KEY = 'cloudSyncLastWarn';
+const LAST_AUTO_ATTEMPT_KEY = 'cloudSyncLastAutoAttemptAt';
+
+export const AUTO_SYNC_MIN_INTERVAL_MS = 10 * 60 * 1000;
 
 // wx.setStorageSync 单 key 上限 1MB，超限必须显式报错而不是假装同步成功
 const STORAGE_LIMIT_BYTES = 1024 * 1024;
@@ -25,7 +30,7 @@ const STORAGE_WARN_BYTES = Math.floor(STORAGE_LIMIT_BYTES * 0.9);
 const CODE_HINT: Record<string, string> = {
   unauthorized: '云函数拿不到用户身份，请确认小程序 AppID 与云开发环境已绑定',
   unknown_action: '云端云函数版本过旧，请重新上传部署 cloudfunctions/sync',
-  collection_missing: '请在云开发控制台创建 accounts / records / budgets 三个集合',
+  collection_missing: '请在云开发控制台创建 accounts / records / budgets / recurring 四个集合',
   bad_payload: '上传数据结构不正确，请关闭云同步后重新开启',
   db_error: '云端数据库操作失败，请稍后重试',
   timeout: '调用超时，请检查网络或云开发资源配额',
@@ -78,6 +83,7 @@ export interface SyncPayload {
   accounts: Account[];
   records: BillRecord[];
   budgets: Budget[];
+  recurring: RecurringRule[];
 }
 
 export interface SyncOutcome {
@@ -113,6 +119,7 @@ export function collectLocalPayload(): SyncPayload {
     accounts: stripOwner(readAllAccounts()),
     records: stripOwner(readAllRecords()),
     budgets: stripOwner(readAllBudgets()),
+    recurring: stripOwner(readAllRecurring()),
   };
 }
 
@@ -162,6 +169,7 @@ function normalizePayload(raw: unknown): SyncPayload {
     accounts: asArray<Account>(source.accounts),
     records: asArray<BillRecord>(source.records),
     budgets: asArray<Budget>(source.budgets),
+    recurring: asArray<RecurringRule>(source.recurring),
   };
 }
 
@@ -197,18 +205,21 @@ export function applyRemotePayload(payload: SyncPayload): ApplyResult {
   const accounts = mergeByUpdatedAt(local.accounts, stripOwner(payload.accounts)).merged;
   const records = mergeByUpdatedAt(local.records, stripOwner(payload.records)).merged;
   const budgets = mergeByUpdatedAt(local.budgets, stripOwner(payload.budgets)).merged;
+  const recurring = mergeByUpdatedAt(local.recurring, stripOwner(payload.recurring)).merged;
 
   // 先全部估算再写，避免超限时只写进去一半
   const sizes = [
     plannedBytes(STORAGE_KEYS.records, records),
     plannedBytes(STORAGE_KEYS.accounts, accounts),
     plannedBytes(STORAGE_KEYS.budgets, budgets),
+    plannedBytes(STORAGE_KEYS.recurring, recurring),
   ];
 
   try {
     saveAccounts(accounts);
     saveRecords(records);
     saveBudgets(budgets);
+    saveRecurring(recurring);
   } catch (error) {
     throw new SyncFailure('storage_quota', `写回本地存储失败：${errorText(error)}`);
   }
@@ -248,6 +259,17 @@ async function callCloud(data: Record<string, unknown>): Promise<CloudSyncRespon
 }
 
 export async function syncOnce(): Promise<SyncOutcome> {
+  if (inFlight) return inFlight;
+  const task = runSyncOnce().finally(() => {
+    if (inFlight === task) inFlight = null;
+  });
+  inFlight = task;
+  return task;
+}
+
+let inFlight: Promise<SyncOutcome> | null = null;
+
+async function runSyncOnce(): Promise<SyncOutcome> {
   if (!isSyncEnabled()) return { ok: false, partial: false, message: '云同步未开启' };
   try {
     if (!initCloudIfNeeded()) throw new SyncFailure('cloud_init', '云开发未初始化');
@@ -260,11 +282,17 @@ export async function syncOnce(): Promise<SyncOutcome> {
     const accounts = pickUploadable(pendingUploads(local.accounts, cursor.accounts));
     const records = pickUploadable(pendingUploads(local.records, cursor.records));
     const budgets = pickUploadable(pendingUploads(local.budgets, cursor.budgets));
-    const skipped = accounts.skipped + records.skipped + budgets.skipped;
+    const recurring = pickUploadable(pendingUploads(local.recurring, cursor.recurring));
+    const skipped = accounts.skipped + records.skipped + budgets.skipped + recurring.skipped;
 
     const response = await callCloud({
       action: 'sync',
-      payload: { accounts: accounts.items, records: records.items, budgets: budgets.items },
+      payload: {
+        accounts: accounts.items,
+        records: records.items,
+        budgets: budgets.items,
+        recurring: recurring.items,
+      },
     });
     if (response.success !== true) throw failureOf(response);
     if (!response.payload || typeof response.payload !== 'object') {
@@ -313,6 +341,19 @@ export async function syncOnce(): Promise<SyncOutcome> {
     setSetting(LAST_WARN_KEY, '');
     return { ok: false, partial: false, message };
   }
+}
+
+export async function autoSyncIfDue(
+  minIntervalMs: number = AUTO_SYNC_MIN_INTERVAL_MS
+): Promise<SyncOutcome | null> {
+  if (!isSyncEnabled()) return null;
+  const now = Date.now();
+  const lastSyncAt = getSetting<number>(LAST_AT_KEY, 0);
+  if (lastSyncAt > 0 && now - lastSyncAt < minIntervalMs) return null;
+  const lastAttempt = getSetting<number>(LAST_AUTO_ATTEMPT_KEY, 0);
+  if (lastAttempt > 0 && now - lastAttempt < minIntervalMs) return null;
+  setSetting(LAST_AUTO_ATTEMPT_KEY, now);
+  return syncOnce();
 }
 
 let cloudReady = false;

@@ -6,8 +6,11 @@ import {
   deleteRecord,
   getRecord,
   queryRecords,
+  filterRecords,
   groupByDay,
   PAGE_SIZE,
+  listDeletedRecords,
+  restoreRecord,
 } from '../record.service';
 
 function memoryAdapter(): StorageAdapter & { data: Map<string, string> } {
@@ -304,5 +307,113 @@ describe('record.service', () => {
     expect(() => updateRecord(r._id, { amountInCents: -1 })).toThrow();
     expect(() => updateRecord(r._id, { amountInCents: 1.5 })).toThrow();
     expect(getRecord(r._id)?.amountInCents).toBe(100);
+  });
+
+  it('F4 listDeletedRecords 仅返回墓碑并按删除时间倒序', () => {
+    const a = createRecord({
+      accountId: 'a1',
+      type: 'expense',
+      amountInCents: 100,
+      note: 'a',
+      date: '2026-01-01',
+      images: [],
+    });
+    const b = createRecord({
+      accountId: 'a1',
+      type: 'expense',
+      amountInCents: 200,
+      note: 'b',
+      date: '2026-01-02',
+      images: [],
+    });
+    deleteRecord(a._id);
+    deleteRecord(b._id);
+    const deleted = listDeletedRecords();
+    expect(deleted).toHaveLength(2);
+    expect(deleted[0]._id).toBe(b._id);
+    expect(listDeletedRecords(1)).toHaveLength(1);
+  });
+
+  it('F4 restoreRecord 恢复后回到列表且 getRecord 可见', () => {
+    const r = createRecord({
+      accountId: 'a1',
+      type: 'expense',
+      amountInCents: 500,
+      note: '恢复',
+      date: '2026-01-05',
+      images: [],
+    });
+    deleteRecord(r._id);
+    expect(getRecord(r._id)).toBeNull();
+    const restored = restoreRecord(r._id);
+    expect(restored?.isDeleted).toBe(false);
+    expect(getRecord(r._id)?.note).toBe('恢复');
+    expect(listDeletedRecords()).toHaveLength(0);
+    expect(restoreRecord(r._id)).toBeNull();
+  });
+
+  it('F6 filterRecords 支持日期/金额区间、排序与分类关键字', () => {
+    const r1 = createRecord({
+      accountId: 'a1',
+      type: 'expense',
+      amountInCents: 1000,
+      note: '早餐',
+      date: '2026-01-01',
+      images: [],
+      tags: ['工作日', '早餐'],
+    });
+    const r2 = createRecord({
+      accountId: 'a2',
+      type: 'income',
+      amountInCents: 5000,
+      note: '工资',
+      date: '2026-01-05',
+      images: [],
+    });
+    const r3 = createRecord({
+      accountId: 'a1',
+      type: 'expense',
+      amountInCents: 300,
+      note: '打车',
+      date: '2026-02-01',
+      images: [],
+      tags: ['周末'],
+    });
+    expect(
+      filterRecords({ startDate: '2026-01-02', endDate: '2026-01-31' }).map((r) => r._id)
+    ).toEqual([r2._id]);
+    expect(filterRecords({ minCents: 500, maxCents: 2000 }).map((r) => r._id)).toEqual([r1._id]);
+    expect(filterRecords({ sortBy: 'amount_desc' }).map((r) => r._id)).toEqual([
+      r2._id,
+      r1._id,
+      r3._id,
+    ]);
+    expect(filterRecords({ sortBy: 'amount_asc' }).map((r) => r._id)).toEqual([
+      r3._id,
+      r1._id,
+      r2._id,
+    ]);
+    expect(filterRecords({ keyword: '工资', keywordAccountIds: ['a2'] }).map((r) => r._id)).toEqual(
+      [r2._id]
+    );
+    expect(filterRecords({ tag: '工作日' }).map((r) => r._id)).toEqual([r1._id]);
+    expect(filterRecords({ keyword: '早餐' }).map((r) => r._id)).toEqual([r1._id]);
+    expect(r1.tags).toEqual(['工作日', '早餐']);
+  });
+
+  it('F7 create/update 归一标签并限制数量与长度', () => {
+    const r = createRecord({
+      accountId: 'a1',
+      type: 'expense',
+      amountInCents: 100,
+      note: '',
+      date: '2026-01-01',
+      images: [],
+      tags: [' 吃饭 ', '吃饭', '1234567890'],
+    });
+    expect(r.tags).toEqual(['吃饭', '12345678']);
+    const updated = updateRecord(r._id, { tags: ['一', '二', '三', '四', '五', '六'] });
+    expect(updated?.tags).toEqual(['一', '二', '三', '四', '五']);
+    expect(filterRecords({ page: 0 }).length).toBeGreaterThanOrEqual(1);
   });
 });

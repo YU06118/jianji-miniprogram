@@ -19,6 +19,7 @@ import {
   bucketKey,
 } from '../../services/wechat-import.service';
 import type { PreviewResult, Candidate } from '../../services/wechat-import.service';
+import { buildAlipayPreview } from '../../services/alipay-import.service';
 import { readAllRecords, readAllAccounts, loadBudgets, saveRecords } from '../../utils/storage';
 import { createId } from '../../utils/id';
 import { getThemeBootstrap } from '../../utils/nav';
@@ -107,6 +108,30 @@ function decodeUtf8(bytes: Uint8Array): string {
   return out;
 }
 
+function decodeGbk(bytes: Uint8Array): string | null {
+  const globalScope = globalThis as unknown as {
+    TextDecoder?: new (label: string) => { decode(input: Uint8Array): string };
+  };
+  if (!globalScope.TextDecoder) return null;
+  try {
+    const decoder = new globalScope.TextDecoder('gbk');
+    const text = decoder.decode(bytes);
+    return text && !text.includes('\uFFFD') ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+function decodeCsvBytes(bytes: Uint8Array): string {
+  const offset = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+  const body = bytes.subarray(offset);
+  const utf8 = decodeUtf8(body);
+  if (!utf8.includes('\uFFFD')) return utf8;
+  const gbk = decodeGbk(body);
+  if (gbk !== null) return gbk;
+  throw new Error(FAILURE_COPY[ErrorCode.ENCODING_UNSUPPORTED]);
+}
+
 function readCsvText(filePath: string): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     wx.getFileSystemManager().readFile({
@@ -114,8 +139,7 @@ function readCsvText(filePath: string): Promise<string> {
       success: (res) => {
         try {
           const bytes = new Uint8Array(res.data as ArrayBuffer);
-          const offset = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
-          resolve(decodeUtf8(bytes.subarray(offset)));
+          resolve(decodeCsvBytes(bytes));
         } catch (error) {
           reject(error);
         }
@@ -280,7 +304,12 @@ Page({
       const text = await readCsvText(picked.path);
       this.showPreview(text, false);
     } catch (error) {
-      reportError('readCsvText', error, FAILURE_COPY[ErrorCode.PARSE_ABORTED]);
+      const message = error instanceof Error && error.message ? error.message : '';
+      if (message) {
+        showErrorToast(message);
+      } else {
+        reportError('readCsvText', error, FAILURE_COPY[ErrorCode.PARSE_ABORTED]);
+      }
     }
   },
 
@@ -310,12 +339,21 @@ Page({
 
   showPreview(text: string, fromPaste: boolean): void {
     const bases = buildDedupeBases(readAllRecords());
-    const preview = buildPreview({
+    const baseInput = {
       text,
       existingTxnIds: bases.txnIds,
       existingBuckets: bases.buckets,
       fromPaste,
-    });
+    };
+    let preview = buildPreview(baseInput);
+    let sourceLabel = '微信账单';
+    if (!preview.ok && preview.code === ErrorCode.HEADER_UNRECOGNIZED) {
+      const alipay = buildAlipayPreview(baseInput);
+      if (alipay.ok || alipay.code !== ErrorCode.HEADER_UNRECOGNIZED) {
+        preview = alipay;
+        sourceLabel = '支付宝账单';
+      }
+    }
     if (!preview.ok) {
       const code = preview.code ?? ErrorCode.HEADER_UNRECOGNIZED;
       if (fromPaste && code === ErrorCode.HEADER_UNRECOGNIZED) {
@@ -332,7 +370,7 @@ Page({
     this.setData({
       mergeShow: true,
       preview,
-      previewTitle: preview.monthRange ? `微信账单 ${preview.monthRange}` : '微信账单',
+      previewTitle: preview.monthRange ? `${sourceLabel} ${preview.monthRange}` : sourceLabel,
       expanded: false,
     });
   },

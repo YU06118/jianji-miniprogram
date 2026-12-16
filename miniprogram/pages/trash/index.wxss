@@ -1,0 +1,56 @@
+.trash-empty {
+  text-align: center;
+  font-size: var(--fs-body);
+  color: var(--color-text-3);
+  padding: var(--sp-6) 0;
+}
+
+.trash-item {
+  margin-bottom: var(--sp-3);
+}
+
+.trash-item__main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.trash-item__icon {
+  width: var(--sp-6);
+  font-size: var(--fs-title);
+  text-align: center;
+}
+
+.trash-item__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.trash-item__name {
+  font-size: var(--fs-body);
+  color: var(--color-text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-item__meta {
+  font-size: var(--fs-caption);
+  color: var(--color-text-3);
+  margin-top: var(--sp-1);
+}
+
+.trash-item__amount {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--color-expense);
+  flex-shrink: 0;
+}
+
+.trash-item__amount--income {
+  color: var(--color-income);
+}
+
+.trash-item__action {
+  margin-top: var(--sp-3);
+}

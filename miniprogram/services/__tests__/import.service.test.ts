@@ -117,11 +117,34 @@ describe('validateImport', () => {
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.includes('budgets'))).toBe(true);
   });
+
+  it('F8 旧备份缺 recurring 视为空数组，非法 recurring 被拒绝', () => {
+    const legacy = validateImport({ accounts: [], records: [], budgets: [] });
+    expect(legacy.valid).toBe(true);
+    expect(legacy.recurring).toEqual([]);
+    const invalid = validateImport({
+      accounts: [],
+      records: [],
+      budgets: [],
+      recurring: [
+        { _id: '', type: 'expense', amountInCents: 1, dayOfMonth: 40, startMonth: '2026-01' },
+      ],
+    });
+    expect(invalid.valid).toBe(false);
+    const notArray = validateImport({
+      accounts: [],
+      records: [],
+      budgets: [],
+      recurring: 'bad',
+    });
+    expect(notArray.valid).toBe(false);
+  });
 });
 
 describe('buildExportPayload', () => {
   it('导出结构可被自身校验通过（往返一致）', () => {
     const payload = buildExportPayload([validAccount], [validRecord], [validBudget], 1);
     expect(validateImport(payload).valid).toBe(true);
+    expect(payload.recurring).toEqual([]);
   });
 });

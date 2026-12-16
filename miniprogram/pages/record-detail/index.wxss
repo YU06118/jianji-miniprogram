@@ -35,6 +35,18 @@
   flex-shrink: 0;
 }
 
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+.detail-tag {
+  font-size: var(--fs-caption);
+  color: var(--color-accent);
+}
+
 .detail-images {
   display: flex;
   flex-wrap: wrap;

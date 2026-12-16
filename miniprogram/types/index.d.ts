@@ -11,6 +11,7 @@ export interface Account {
   isDeleted: boolean;
   createdAt: string;
   updatedAt: string;
+  parentId?: string | null;
 }
 
 export interface BillRecord {
@@ -21,6 +22,7 @@ export interface BillRecord {
   note: string;
   date: string;
   images: string[];
+  tags?: string[];
   isDeleted: boolean;
   createdAt: string;
   updatedAt: string;
@@ -33,6 +35,23 @@ export interface Budget {
   month: string;
   accountId: string | null;
   amountInCents: number;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface RecurringRule {
+  _id: string;
+  type: RecordType;
+  accountId: string;
+  amountInCents: number;
+  note: string;
+  dayOfMonth: number;
+  startMonth: string;
+  endMonth: string | null;
+  enabled: boolean;
   isDeleted: boolean;
   createdAt: string;
   updatedAt: string;

@@ -1,5 +1,6 @@
 import type { CompatInfo } from '../types';
 import { getSystemInfoSnapshot } from './wxPromise';
+import { getThemeMode, withThemeClass } from './theme';
 
 const CAPSULE_GAP = 8;
 const NAV_HEIGHT_FALLBACK = 44;
@@ -36,8 +37,11 @@ interface AppGlobalLike {
 
 export function getThemeBootstrap(): ThemeBootstrap {
   const app = getApp<AppGlobalLike>();
+  const compat = app.globalData?.compat ?? null;
   return {
-    compat: app.globalData?.compat ?? null,
+    compat: compat
+      ? { ...compat, rootClass: withThemeClass(compat.rootClass, getThemeMode()) }
+      : null,
     navSafeTop: app.globalData?.navSafeTop ?? 0,
   };
 }

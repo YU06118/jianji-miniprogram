@@ -35,6 +35,7 @@ export function buildPresetAccounts(now: string = new Date().toISOString()): Acc
     sortOrder: index,
     builtIn: true,
     isDeleted: false,
+    parentId: null,
     createdAt: now,
     updatedAt: now,
   }));
@@ -52,7 +53,36 @@ export function ensurePresetAccounts(): Account[] {
 
 export function listAccounts(type?: RecordType): Account[] {
   const all = loadAccounts();
-  return type ? all.filter((a) => a.type === type) : all;
+  const filtered = type ? all.filter((a) => a.type === type) : all;
+  const top = filtered
+    .filter((a) => !a.parentId)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a._id.localeCompare(b._id));
+  const topIds = new Set(top.map((a) => a._id));
+  const result: Account[] = [];
+  top.forEach((parent) => {
+    result.push(parent);
+    filtered
+      .filter((a) => a.parentId === parent._id)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a._id.localeCompare(b._id))
+      .forEach((child) => result.push(child));
+  });
+  filtered
+    .filter((a) => a.parentId && !topIds.has(a.parentId))
+    .sort((a, b) => a.sortOrder - b.sortOrder || a._id.localeCompare(b._id))
+    .forEach((orphan) => result.push(orphan));
+  return result;
+}
+
+export function hasActiveChildren(parentId: string): boolean {
+  return readAllAccounts().some((a) => !a.isDeleted && a.parentId === parentId);
+}
+
+function validateParent(all: Account[], parentId: string, type: RecordType, selfId: string): void {
+  if (parentId === selfId) throw new Error('父分类不能是自身');
+  const parent = all.find((a) => a._id === parentId && !a.isDeleted);
+  if (!parent) throw new Error('父分类不存在');
+  if (parent.type !== type) throw new Error('父分类类型不一致');
+  if (parent.parentId) throw new Error('最多支持两级分类');
 }
 
 export function createAccount(input: {
@@ -60,8 +90,11 @@ export function createAccount(input: {
   type: RecordType;
   icon: string;
   color: string;
+  parentId?: string | null;
 }): Account {
   const all = readAllAccounts();
+  const parentId = input.parentId ? input.parentId : null;
+  if (parentId) validateParent(all, parentId, input.type, '');
   const activeCount = all.filter((a) => !a.isDeleted).length;
   const now = new Date().toISOString();
   const account: Account = {
@@ -73,6 +106,7 @@ export function createAccount(input: {
     sortOrder: activeCount,
     builtIn: false,
     isDeleted: false,
+    parentId,
     createdAt: now,
     updatedAt: now,
   };
@@ -82,12 +116,24 @@ export function createAccount(input: {
 
 export function updateAccount(
   id: string,
-  patch: Partial<Pick<Account, 'name' | 'icon' | 'color'>>
+  patch: Partial<Pick<Account, 'name' | 'icon' | 'color' | 'parentId'>>
 ): void {
   const all = readAllAccounts();
   const idx = all.findIndex((a) => a._id === id);
   if (idx < 0 || all[idx].isDeleted) return;
-  all[idx] = { ...all[idx], ...patch, updatedAt: new Date().toISOString() };
+  const target = all[idx];
+  const nextPatch: Partial<Pick<Account, 'name' | 'icon' | 'color' | 'parentId'>> = { ...patch };
+  if (patch.parentId !== undefined) {
+    const nextParent = patch.parentId ? patch.parentId : null;
+    if (nextParent) {
+      validateParent(all, nextParent, target.type, id);
+      if (all.some((a) => !a.isDeleted && a.parentId === id)) {
+        throw new Error('该分类含有子分类，不能设为二级分类');
+      }
+    }
+    nextPatch.parentId = nextParent;
+  }
+  all[idx] = { ...target, ...nextPatch, updatedAt: new Date().toISOString() };
   saveAccounts(all);
 }
 
@@ -95,6 +141,7 @@ export function deleteAccount(id: string): boolean {
   const all = readAllAccounts();
   const idx = all.findIndex((a) => a._id === id);
   if (idx < 0 || all[idx].builtIn || all[idx].isDeleted) return false;
+  if (all.some((a) => !a.isDeleted && a.parentId === id)) return false;
   all[idx] = { ...all[idx], isDeleted: true, updatedAt: new Date().toISOString() };
   saveAccounts(all);
   return true;

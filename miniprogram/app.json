@@ -7,8 +7,11 @@
     "pages/record-detail/index",
     "pages/category-manage/index",
     "pages/budget-manage/index",
+    "pages/recurring/index",
+    "pages/annual-report/index",
     "pages/search/index",
     "pages/data-manage/index",
+    "pages/trash/index",
     "pages/privacy/index",
     "pages/terms/index",
     "pages/about/index"

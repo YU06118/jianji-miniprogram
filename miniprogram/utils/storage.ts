@@ -1,4 +1,4 @@
-import type { Account, BillRecord, Budget, Setting } from '../types';
+import type { Account, BillRecord, Budget, RecurringRule, Setting } from '../types';
 import { CURRENT_SCHEMA_VERSION, makeSchemaMeta, migratePayload } from './migration';
 import type { MigrationPayload } from './migration';
 
@@ -6,6 +6,7 @@ export const STORAGE_KEYS = {
   records: 'jj:records',
   accounts: 'jj:accounts',
   budgets: 'jj:budgets',
+  recurring: 'jj:recurring',
   settings: 'jj:settings',
   schema: 'jj:schemaVersion',
   syncCursor: 'jj:syncCursor',
@@ -99,6 +100,18 @@ export function saveBudgets(budgets: Budget[]): void {
   writeJSON(STORAGE_KEYS.budgets, budgets);
 }
 
+export function readAllRecurring(): RecurringRule[] {
+  return readJSON<RecurringRule[]>(STORAGE_KEYS.recurring, []);
+}
+
+export function loadRecurring(): RecurringRule[] {
+  return readAllRecurring().filter((r) => !r.isDeleted);
+}
+
+export function saveRecurring(rules: RecurringRule[]): void {
+  writeJSON(STORAGE_KEYS.recurring, rules);
+}
+
 export function getSetting<T>(key: string, fallback: T): T {
   const all = readJSON<Setting[]>(STORAGE_KEYS.settings, []);
   const found = all.find((s) => s.key === key);
@@ -126,12 +139,14 @@ export function runMigrationsIfNeeded(): number {
     accounts: readJSON<Partial<Account>[]>(STORAGE_KEYS.accounts, []),
     records: readJSON<Partial<BillRecord>[]>(STORAGE_KEYS.records, []),
     budgets: readJSON<Partial<Budget>[]>(STORAGE_KEYS.budgets, []),
+    recurring: readJSON<Partial<RecurringRule>[]>(STORAGE_KEYS.recurring, []),
   };
   const migrated = migratePayload(payload);
   if (meta.schemaVersion !== CURRENT_SCHEMA_VERSION) {
     writeJSON(STORAGE_KEYS.accounts, migrated.accounts ?? []);
     writeJSON(STORAGE_KEYS.records, migrated.records ?? []);
     writeJSON(STORAGE_KEYS.budgets, migrated.budgets ?? []);
+    writeJSON(STORAGE_KEYS.recurring, migrated.recurring ?? []);
     writeJSON(STORAGE_KEYS.schema, makeSchemaMeta());
   }
   return CURRENT_SCHEMA_VERSION;

@@ -1,7 +1,17 @@
 import type { Account, BillRecord } from '../../types';
 import { setStorageAdapter, STORAGE_KEYS } from '../../utils/storage';
 import type { StorageAdapter } from '../../utils/storage';
-import { categoryRatios, monthlyTrend, recordsOfMonth, summarizeMonth } from '../stats.service';
+import {
+  categoryRatios,
+  monthlyTrend,
+  recordsOfMonth,
+  summarizeMonth,
+  comparePreviousMonth,
+  dailyAverageExpense,
+  topExpenseRecords,
+  monthDailyTotals,
+  buildCalendarCells,
+} from '../stats.service';
 
 function makeRecord(
   overrides: Partial<BillRecord> & { date: string; amountInCents: number }
@@ -196,6 +206,91 @@ interface StatsPageThis {
   setData(patch: Record<string, unknown>): void;
   refresh(): void;
 }
+
+describe('F2 统计补全', () => {
+  it('comparePreviousMonth 计算环比差值，上月为 0 时 percent 为 null', () => {
+    const feb = comparePreviousMonth(records, '2026-02');
+    expect(feb.previousExpenseInCents).toBe(2000);
+    expect(feb.currentExpenseInCents).toBe(300);
+    expect(feb.deltaInCents).toBe(-1700);
+    expect(feb.percent).toBeCloseTo(-0.85);
+    const jan = comparePreviousMonth(records, '2026-01');
+    expect(jan.previousExpenseInCents).toBe(0);
+    expect(jan.percent).toBeNull();
+  });
+
+  it('dailyAverageExpense 当月按已过天数，历史月按整月，未来月为 0', () => {
+    expect(dailyAverageExpense(records, '2026-01', '2026-01-10')).toBe(200);
+    expect(dailyAverageExpense(records, '2026-01', '2026-02-15')).toBe(65);
+    expect(dailyAverageExpense(records, '2026-03', '2026-02-15')).toBe(0);
+    expect(dailyAverageExpense(records, '2026-01', '2026-01-10')).toBe(Math.round(2000 / 10));
+  });
+
+  it('topExpenseRecords 仅取当月支出，按金额降序并支持 limit', () => {
+    const top = topExpenseRecords(records, '2026-01', 5);
+    expect(top).toHaveLength(2);
+    expect(top[0].amountInCents).toBe(1200);
+    expect(top[1].amountInCents).toBe(800);
+    expect(topExpenseRecords(records, '2026-01', 1)).toHaveLength(1);
+  });
+});
+
+describe('F5 消费日历与 F10 二级分类汇总', () => {
+  it('monthDailyTotals 按天汇总当月未删除记录', () => {
+    const list = [
+      makeRecord({ date: '2026-02-01', amountInCents: 100, createdAtMs: 1 }),
+      makeRecord({ date: '2026-02-01', amountInCents: 200, createdAtMs: 2 }),
+      makeRecord({ date: '2026-02-10', amountInCents: 500, type: 'income' }),
+      makeRecord({ date: '2026-02-11', amountInCents: 999, isDeleted: true }),
+    ];
+    const totals = monthDailyTotals(list, '2026-02');
+    expect(totals).toHaveLength(28);
+    expect(totals[0]).toMatchObject({ date: '2026-02-01', expenseInCents: 300, count: 2 });
+    expect(totals[9]).toMatchObject({ date: '2026-02-10', incomeInCents: 500, count: 1 });
+    expect(totals[10].count).toBe(0);
+  });
+
+  it('buildCalendarCells 以周一为首列并分 0-4 级热力', () => {
+    const totals = monthDailyTotals(
+      [
+        makeRecord({ date: '2026-02-01', amountInCents: 100 }),
+        makeRecord({ date: '2026-02-02', amountInCents: 1000 }),
+      ],
+      '2026-02'
+    );
+    const cells = buildCalendarCells('2026-02', totals);
+    expect(cells.length % 7).toBe(0);
+    expect(cells.slice(0, 6).every((c) => c.day === 0)).toBe(true);
+    expect(cells[6]).toMatchObject({ date: '2026-02-01', day: 1, level: 1 });
+    expect(cells[7]).toMatchObject({ date: '2026-02-02', day: 2, level: 4 });
+    expect(cells[8]).toMatchObject({ day: 3, level: 0 });
+  });
+
+  it('categoryRatios 将子分类支出汇总到父分类，孤儿回退自身', () => {
+    const parent: Account = { ...accounts[0], _id: 'p1', name: '餐饮' };
+    const child: Account = {
+      ...accounts[0],
+      _id: 'c1',
+      name: '早餐',
+      parentId: 'p1',
+    };
+    const orphan: Account = {
+      ...accounts[0],
+      _id: 'c2',
+      name: '孤儿',
+      parentId: 'ghost',
+    };
+    const list = [
+      makeRecord({ date: '2026-03-01', amountInCents: 300, accountId: 'c1' }),
+      makeRecord({ date: '2026-03-02', amountInCents: 200, accountId: 'c2' }),
+    ];
+    const ratios = categoryRatios(list, [parent, child, orphan], '2026-03');
+    const byId = new Map(ratios.map((r) => [r.accountId, r]));
+    expect(byId.get('p1')?.amountInCents).toBe(300);
+    expect(byId.has('c1')).toBe(false);
+    expect(byId.get('c2')?.amountInCents).toBe(200);
+  });
+});
 
 describe('stats 页面数据口径（回归）', () => {
   let config: StatsPageConfig;

@@ -46,7 +46,7 @@
         bindtap="onSelectAccount"
       >
         <view class="editor-grid__icon">{{item.icon}}</view>
-        <view class="editor-grid__name">{{item.name}}</view>
+        <view class="editor-grid__name">{{item.parentId ? '└ ' : ''}}{{item.name}}</view>
       </view>
     </view>
   </scroll-view>
@@ -75,6 +75,34 @@
         bindinput="onNoteInput"
       />
     </view>
+    <view class="editor-meta__row editor-meta__row--tags">
+      <text class="editor-meta__label">标签</text>
+      <view class="editor-tags">
+        <view wx:for="{{tags}}" wx:key="*this" class="editor-tag">
+          <text>#{{item}}</text>
+          <view class="editor-tag__remove" data-tag="{{item}}" bindtap="onRemoveTag">✕</view>
+        </view>
+        <input
+          class="editor-tag__input"
+          value="{{tagInput}}"
+          placeholder="{{tags.length >= 5 ? '最多 5 个标签' : '输入标签后回车'}}"
+          maxlength="8"
+          confirm-type="done"
+          bindinput="onTagInput"
+          bindconfirm="onAddTag"
+          bindblur="onAddTag"
+        />
+      </view>
+    </view>
+    <view wx:if="{{tagSuggestions.length > 0}}" class="editor-tag-suggest">
+      <view
+        wx:for="{{tagSuggestions}}"
+        wx:key="*this"
+        class="editor-tag-suggest__item"
+        data-tag="{{item}}"
+        bindtap="onPickTag"
+      >#{{item}}</view>
+    </view>
     <view class="editor-meta__row editor-meta__row--images">
       <text class="editor-meta__label">凭证</text>
       <view class="editor-images">
@@ -88,7 +116,14 @@
   </glass-card>
 
   <view class="editor-footer" style="transform: translateY(-{{keyboardOffset}}px)">
-    <glass-button variant="primary" block disabled="{{!canSave}}" bind:tapbutton="onSave">保存</glass-button>
+    <view class="editor-footer__row">
+      <view class="editor-footer__btn">
+        <glass-button variant="primary" block disabled="{{!canSave}}" bind:tapbutton="onSave">保存</glass-button>
+      </view>
+      <view wx:if="{{!editId}}" class="editor-footer__btn">
+        <glass-button variant="secondary" block disabled="{{!canSave}}" bind:tapbutton="onSaveAndAgain">保存并再记</glass-button>
+      </view>
+    </view>
   </view>
 </view>
 

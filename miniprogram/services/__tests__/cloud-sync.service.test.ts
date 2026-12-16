@@ -1,13 +1,31 @@
-import { saveRecords, readAllRecords, saveBudgets, setStorageAdapter } from '../../utils/storage';
+import {
+  saveRecords,
+  readAllRecords,
+  readAllRecurring,
+  saveBudgets,
+  saveRecurring,
+  setStorageAdapter,
+} from '../../utils/storage';
 import type { StorageAdapter } from '../../utils/storage';
-import type { Account, BillRecord, Budget } from '../../types';
-import { getSyncStatus, initCloudIfNeeded, setSyncEnabled, syncOnce } from '../cloud-sync.service';
+import type { Account, BillRecord, Budget, RecurringRule } from '../../types';
+import {
+  autoSyncIfDue,
+  getSyncStatus,
+  initCloudIfNeeded,
+  setSyncEnabled,
+  syncOnce,
+} from '../cloud-sync.service';
 
 interface CallParam {
   name: string;
   data: {
     action?: string;
-    payload?: { accounts?: Account[]; records?: BillRecord[]; budgets?: Budget[] };
+    payload?: {
+      accounts?: Account[];
+      records?: BillRecord[];
+      budgets?: Budget[];
+      recurring?: RecurringRule[];
+    };
   };
 }
 
@@ -15,6 +33,7 @@ interface SyncPayloadLike {
   accounts: Account[];
   records: BillRecord[];
   budgets: Budget[];
+  recurring: RecurringRule[];
 }
 
 const g = globalThis as unknown as {
@@ -56,7 +75,7 @@ function okProbe(payload: Partial<SyncPayloadLike> = {}): () => Promise<unknown>
     Promise.resolve({
       result: {
         success: true,
-        cursor: { accounts: [], records: [], budgets: [], ...payload },
+        cursor: { accounts: [], records: [], budgets: [], recurring: [], ...payload },
       },
     });
 }
@@ -69,7 +88,7 @@ function okSync(
     Promise.resolve({
       result: {
         success: true,
-        payload: { accounts: [], records: [], budgets: [], ...payload },
+        payload: { accounts: [], records: [], budgets: [], recurring: [], ...payload },
         ...extra,
       },
     });
@@ -105,6 +124,25 @@ function makeBudget(id: string, updatedAtMs: number, isDeleted: boolean): Budget
     createdAtMs: updatedAtMs,
     updatedAtMs,
   } as Budget;
+}
+
+function makeRule(id: string, updatedAtMs: number, isDeleted = false): RecurringRule {
+  return {
+    _id: id,
+    type: 'expense',
+    accountId: 'a1',
+    amountInCents: 1000,
+    note: '房租',
+    dayOfMonth: 5,
+    startMonth: '2026-01',
+    endMonth: null,
+    enabled: true,
+    isDeleted,
+    createdAt: '2026-12-11T00:00:00.000Z',
+    updatedAt: '2026-12-11T00:00:00.000Z',
+    createdAtMs: updatedAtMs,
+    updatedAtMs,
+  };
 }
 
 beforeEach(() => {
@@ -365,5 +403,88 @@ describe('syncOnce — 未开启同步', () => {
     expect(outcome.ok).toBe(false);
     expect(outcome.message).toContain('未开启');
     expect(callFunction).not.toHaveBeenCalled();
+  });
+});
+
+describe('F8/F9 周期同步、并发去重与自动同步节流', () => {
+  it('F8 周期规则墓碑一并上传并写回本地', async () => {
+    saveRecurring([makeRule('rc1', 300, true)]);
+    const remote = { ...makeRule('rc2', 200), _openid: 'o1' } as RecurringRule;
+    const callFunction = queue(okProbe(), okSync({ recurring: [remote] }));
+    setCloud(callFunction);
+
+    const outcome = await syncOnce();
+    expect(outcome.ok).toBe(true);
+    const upload = callParam(callFunction, 1);
+    expect(upload.data.payload?.recurring?.map((r) => r._id)).toEqual(['rc1']);
+    expect(upload.data.payload?.recurring?.[0].isDeleted).toBe(true);
+    const stored = readAllRecurring();
+    expect(stored.map((r) => r._id).sort()).toEqual(['rc1', 'rc2']);
+    expect(stored.find((r) => r._id === 'rc2')).not.toHaveProperty('_openid');
+  });
+
+  it('F9 并发调用 syncOnce 复用同一个 in-flight 请求', async () => {
+    let resolveProbe: ((value: unknown) => void) | null = null;
+    const callFunction = jest.fn((param: CallParam) => {
+      if (param.data.action === 'probe') {
+        return new Promise((resolve) => {
+          resolveProbe = resolve;
+        });
+      }
+      return Promise.resolve({
+        result: {
+          success: true,
+          payload: { accounts: [], records: [], budgets: [], recurring: [] },
+        },
+      });
+    });
+    setCloud(callFunction);
+    const p1 = syncOnce();
+    const p2 = syncOnce();
+    expect(callFunction).toHaveBeenCalledTimes(1);
+    expect(resolveProbe).not.toBeNull();
+    resolveProbe!({
+      result: { success: true, cursor: { accounts: [], records: [], budgets: [], recurring: [] } },
+    });
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(callFunction).toHaveBeenCalledTimes(2);
+    expect(r1).toEqual(r2);
+    expect(r1.ok).toBe(true);
+  });
+
+  it('F9 未开启同步时 autoSyncIfDue 不触发', async () => {
+    const callFunction = jest.fn();
+    setCloud(callFunction);
+    setSyncEnabled(false);
+    expect(await autoSyncIfDue()).toBeNull();
+    expect(callFunction).not.toHaveBeenCalled();
+  });
+
+  it('F9 自动同步成功后短时间内不再重复触发', async () => {
+    const callFunction = queue(okProbe(), okSync());
+    setCloud(callFunction);
+    const first = await autoSyncIfDue();
+    expect(first?.ok).toBe(true);
+    expect(callFunction).toHaveBeenCalledTimes(2);
+    const second = await autoSyncIfDue();
+    expect(second).toBeNull();
+    expect(callFunction).toHaveBeenCalledTimes(2);
+  });
+
+  it('F9 失败后按尝试时间节流，超过窗口可重试', async () => {
+    const now = 1_800_000_000_000;
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+    const callFunction = jest.fn().mockRejectedValue({ errMsg: 'request timeout' });
+    setCloud(callFunction);
+    const first = await autoSyncIfDue(600000);
+    expect(first?.ok).toBe(false);
+    expect(callFunction).toHaveBeenCalledTimes(1);
+    const second = await autoSyncIfDue(600000);
+    expect(second).toBeNull();
+    expect(callFunction).toHaveBeenCalledTimes(1);
+    nowSpy.mockReturnValue(now + 600000);
+    const third = await autoSyncIfDue(600000);
+    expect(third?.ok).toBe(false);
+    expect(callFunction.mock.calls.length).toBeGreaterThan(1);
   });
 });

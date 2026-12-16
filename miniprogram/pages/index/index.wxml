@@ -33,6 +33,19 @@
       </view>
     </glass-card>
 
+    <glass-card wx:if="{{budgetShow}}" padded extClass="home-budget">
+      <view class="home-budget__head">
+        <text class="home-budget__label">本月总预算</text>
+        <text class="home-budget__text {{budgetOver ? 'home-budget__text--over' : (budgetWarning ? 'home-budget__text--warning' : '')}}">{{budgetText}}</text>
+      </view>
+      <view class="home-budget__track">
+        <view
+          class="home-budget__fill {{budgetOver ? 'home-budget__fill--over' : (budgetWarning ? 'home-budget__fill--warning' : '')}}"
+          style="width: {{budgetPercent}}%"
+        />
+      </view>
+    </glass-card>
+
     <view wx:if="{{empty}}" class="home-empty">
       <view class="home-empty__icon">◌</view>
       <view class="home-empty__text">本月还没有记录</view>
@@ -61,6 +74,9 @@
           <view class="home-record__body">
             <view class="home-record__name">{{record.name}}</view>
             <view wx:if="{{record.note}}" class="home-record__note">{{record.note}}</view>
+            <view wx:if="{{record.tags.length > 0}}" class="home-record__tags">
+              <text wx:for="{{record.tags}}" wx:for-item="tag" wx:key="*this" class="home-record__tag">#{{tag}}</text>
+            </view>
           </view>
           <view class="home-record__amount {{record.type === 'income' ? 'text-income' : 'text-expense'}}">
             {{record.type === 'income' ? '+' : '−'}} ¥{{record.amountText}}

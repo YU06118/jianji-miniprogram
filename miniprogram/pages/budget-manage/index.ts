@@ -1,6 +1,11 @@
 import type { Account, CompatInfo, RecordType } from '../../types';
-import { ensurePresetAccounts } from '../../services/category.service';
-import { upsertBudget, getBudget, removeBudget } from '../../services/budget.service';
+import { ensurePresetAccounts, listAccounts } from '../../services/category.service';
+import {
+  upsertBudget,
+  getBudget,
+  removeBudget,
+  copyBudgetsFromPreviousMonth,
+} from '../../services/budget.service';
 import { isValidMonth, monthOf } from '../../utils/date';
 import { getThemeBootstrap } from '../../utils/nav';
 import { playPageEnter } from '../../utils/page-transition';
@@ -31,9 +36,16 @@ Page({
 
   onLoad(options: { month?: string }): void {
     this.setData(getThemeBootstrap());
-    const accounts = ensurePresetAccounts();
+    ensurePresetAccounts();
     const month = options.month && isValidMonth(options.month) ? options.month : monthOf();
-    const items: BudgetItemView[] = [
+    this.setData({ month, items: this.buildItems(month) });
+    this.selectItem(0);
+    playPageEnter(this);
+  },
+
+  buildItems(month: string): BudgetItemView[] {
+    const accounts = listAccounts('expense').filter((a) => !a.parentId);
+    return [
       {
         key: 'total',
         accountId: null,
@@ -41,24 +53,43 @@ Page({
         type: 'total',
         amountText: this.budgetText(month, null),
       },
-      ...accounts
-        .filter((a) => a.type === 'expense')
-        .map((a: Account) => ({
-          key: a._id,
-          accountId: a._id,
-          name: a.name,
-          type: a.type,
-          amountText: this.budgetText(month, a._id),
-        })),
+      ...accounts.map((a: Account) => ({
+        key: a._id,
+        accountId: a._id,
+        name: a.name,
+        type: a.type,
+        amountText: this.budgetText(month, a._id),
+      })),
     ];
-    this.setData({ month, items });
-    this.selectItem(0);
-    playPageEnter(this);
   },
 
   budgetText(month: string, accountId: string | null): string {
     const budget = getBudget(month, accountId);
     return budget ? formatYuan(budget.amountInCents) : '未设置';
+  },
+
+  onCopyPrevious(): void {
+    try {
+      const result = copyBudgetsFromPreviousMonth(this.data.month);
+      const selectedKey = this.data.items[this.data.selectedIndex]?.key;
+      const items = this.buildItems(this.data.month);
+      const nextIndex = Math.max(
+        0,
+        items.findIndex((item) => item.key === selectedKey)
+      );
+      this.setData({ items });
+      this.selectItem(nextIndex);
+      if (result.copied > 0) {
+        const tail = result.skipped > 0 ? `，跳过 ${result.skipped} 项` : '';
+        showSuccessToast(`已沿用 ${result.copied} 项预算${tail}`);
+      } else if (result.skipped > 0) {
+        showSuccessToast('上月预算本月已存在');
+      } else {
+        showSuccessToast('上月没有可沿用的预算');
+      }
+    } catch (error) {
+      showErrorToast(error instanceof Error ? error.message : '操作失败');
+    }
   },
 
   selectItem(index: number): void {

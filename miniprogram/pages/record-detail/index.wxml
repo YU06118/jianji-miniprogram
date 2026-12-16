@@ -13,6 +13,12 @@
         <view class="detail-row"><text class="detail-row__label">分类</text><text>{{accountIcon}} {{accountName}}</text></view>
         <view class="detail-row"><text class="detail-row__label">日期</text><text>{{date}}</text></view>
         <view class="detail-row"><text class="detail-row__label">备注</text><text>{{note || '无'}}</text></view>
+        <view wx:if="{{tags.length}}" class="detail-row">
+          <text class="detail-row__label">标签</text>
+          <view class="detail-tags">
+            <text wx:for="{{tags}}" wx:key="*this" class="detail-tag">#{{item}}</text>
+          </view>
+        </view>
         <view wx:if="{{images.length}}" class="detail-images">
           <image
             wx:for="{{images}}"
@@ -29,6 +35,7 @@
 
       <view class="detail-actions">
         <glass-button variant="secondary" block bind:tapbutton="onEdit">编辑</glass-button>
+        <glass-button variant="secondary" block bind:tapbutton="onCopy">复制为一笔</glass-button>
         <glass-button variant="danger" block bind:tapbutton="onDelete">删除</glass-button>
       </view>
     </block>

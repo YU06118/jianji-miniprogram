@@ -3,7 +3,7 @@ const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 
-const COLLECTIONS = ['accounts', 'records', 'budgets'];
+const COLLECTIONS = ['accounts', 'records', 'budgets', 'recurring'];
 const BATCH = 20;
 const PAGE = 1000;
 
@@ -93,7 +93,7 @@ function failureOfError(error) {
   const code = classifyDbError(error);
   const text = describeError(error);
   if (code === 'collection_missing') {
-    return { success: false, code: code, message: '云端集合未创建，请在云开发控制台创建 accounts / records / budgets 集合：' + text };
+    return { success: false, code: code, message: '云端集合未创建，请在云开发控制台创建 accounts / records / budgets / recurring 集合：' + text };
   }
   if (code === 'timeout') {
     return { success: false, code: code, message: '云端数据库超时，请稍后重试：' + text };

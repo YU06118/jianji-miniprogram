@@ -86,6 +86,35 @@ page,
 }
 
 .theme-root--light {
-  --color-bg-top: #ffffff;
-  --color-bg-bottom: #f2f0fa;
+  --color-bg-top: #fbf9ff;
+  --color-bg-bottom: #ece7f8;
+  --color-brand-gradient: linear-gradient(160deg, #8d7ae6 0%, #6d5bd0 45%, #e8e2fb 100%);
+  --color-accent: #5b49b8;
+  --color-purple-2: #7a6bc9;
+  --color-purple-3: #e4def6;
+  --color-income: #0e8f6e;
+  --color-expense: #d63d5b;
+  --color-warning: #b86b08;
+  --color-text-1: #1f1a33;
+  --color-text-2: #4f4868;
+  --color-text-3: #6d6688;
+  --color-text-weak: #8a84a3;
+  --color-divider: rgba(31, 26, 51, 0.1);
+  --color-glass-fill: rgba(255, 255, 255, 0.72);
+  --color-glass-fallback: rgba(250, 247, 255, 0.9);
+  --color-glass-highlight: rgba(255, 255, 255, 0.9);
+  --color-tab-inactive: #6a6385;
+  --color-tab-bg: rgba(250, 248, 255, 0.95);
+  --color-tab-bg-solid: rgba(250, 248, 255, 1);
+  --color-tab-line: rgba(31, 26, 51, 0.12);
+  --color-glow-a: rgba(139, 123, 232, 0.18);
+  --color-glow-b: rgba(94, 79, 181, 0.12);
+  --color-glow-c: rgba(255, 255, 255, 0.2);
+  --color-mask-solid: #ffffff;
+  --color-overlay: rgba(31, 26, 51, 0.32);
+  --color-danger-tint: rgba(214, 61, 91, 0.12);
+  --color-income-tint: rgba(14, 143, 110, 0.12);
+  --color-warning-tint: rgba(184, 107, 8, 0.14);
+  --shadow-card: 0 12px 36px rgba(56, 44, 110, 0.14);
+  --shadow-sheet: 0 -8px 28px rgba(56, 44, 110, 0.16);
 }

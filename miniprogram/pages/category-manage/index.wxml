@@ -7,11 +7,11 @@
       <view class="cat-tab {{type === 'income' ? 'cat-tab--active' : ''}}" data-type="income" bindtap="onTypeChange">收入分类</view>
     </view>
 
-    <glass-card padded wx:for="{{accounts}}" wx:key="_id" extClass="cat-item">
+    <glass-card padded wx:for="{{accounts}}" wx:key="_id" extClass="cat-item {{item.parentId ? 'cat-item--child' : ''}}">
       <view class="cat-item__icon">{{item.icon}}</view>
       <view class="cat-item__body">
-        <view class="cat-item__name">{{item.name}}</view>
-        <view class="cat-item__badge">{{item.builtIn ? '预设' : '自定义'}}</view>
+        <view class="cat-item__name">{{item.parentId ? '└ ' : ''}}{{item.name}}</view>
+        <view class="cat-item__badge">{{item.builtIn ? '预设' : '自定义'}} · {{item.parentId ? '二级分类' : '一级分类'}}</view>
       </view>
       <view class="cat-item__actions">
         <view class="cat-item__btn" data-index="{{index}}" bindtap="onMoveUp">↑</view>
@@ -35,7 +35,13 @@
         <text class="cat-form__label">图标</text>
         <input class="cat-form__input" value="{{formIcon}}" placeholder="一个 emoji 或符号" maxlength="4" bindinput="onIconInput" />
       </view>
-      <view class="cat-form__hint">自定义分类可编辑与删除；预设分类仅可改名。</view>
+      <view class="cat-form__row">
+        <text class="cat-form__label">父分类</text>
+        <picker class="cat-form__picker" range="{{parentOptions}}" range-key="name" value="{{parentIndex}}" bindchange="onParentChange">
+          <view class="cat-form__picker-value">{{parentName}} ›</view>
+        </picker>
+      </view>
+      <view class="cat-form__hint">最多两级分类；含子分类的父级不可删除，也不能再设为二级分类。</view>
     </glass-card>
     <view class="cat-form__actions">
       <glass-button variant="primary" block bind:tapbutton="onSave">保存</glass-button>

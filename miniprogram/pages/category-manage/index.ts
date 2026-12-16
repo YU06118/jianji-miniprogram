@@ -22,6 +22,10 @@ interface CategoryManageData {
   editId: string;
   formName: string;
   formIcon: string;
+  formParentId: string;
+  parentOptions: Array<{ _id: string; name: string }>;
+  parentIndex: number;
+  parentName: string;
 }
 
 Page({
@@ -35,6 +39,10 @@ Page({
     editId: '',
     formName: '',
     formIcon: '◉',
+    formParentId: '',
+    parentOptions: [{ _id: '', name: '无（一级分类）' }],
+    parentIndex: 0,
+    parentName: '无（一级分类）',
   } as CategoryManageData,
 
   onLoad(): void {
@@ -52,18 +60,51 @@ Page({
     this.setData({ type: event.currentTarget.dataset.type }, () => this.reload());
   },
 
+  buildParentOptions(
+    excludeId: string,
+    hasChildren: boolean
+  ): Array<{ _id: string; name: string }> {
+    const options = [{ _id: '', name: '无（一级分类）' }];
+    if (hasChildren) return options;
+    listAccounts(this.data.type)
+      .filter((a) => !a.parentId && a._id !== excludeId)
+      .forEach((a) => options.push({ _id: a._id, name: a.name }));
+    return options;
+  },
+
   showAddDialog(): void {
-    this.setData({ showAdd: true, editId: '', formName: '', formIcon: '◉' });
+    const parentOptions = this.buildParentOptions('', false);
+    this.setData({
+      showAdd: true,
+      editId: '',
+      formName: '',
+      formIcon: '◉',
+      formParentId: '',
+      parentOptions,
+      parentIndex: 0,
+      parentName: parentOptions[0].name,
+    });
   },
 
   showEditDialog(event: { currentTarget: { dataset: { id: string } } }): void {
     const account = listAccounts().find((a) => a._id === event.currentTarget.dataset.id);
     if (!account) return;
+    const hasChildren = this.data.accounts.some((a) => a.parentId === account._id);
+    const parentOptions = this.buildParentOptions(account._id, hasChildren);
+    const currentParentId = account.parentId ?? '';
+    const parentIndex = Math.max(
+      0,
+      parentOptions.findIndex((p) => p._id === currentParentId)
+    );
     this.setData({
       showAdd: true,
       editId: account._id,
       formName: account.name,
       formIcon: account.icon,
+      formParentId: parentOptions[parentIndex]._id,
+      parentOptions,
+      parentIndex,
+      parentName: parentOptions[parentIndex].name,
     });
   },
 
@@ -79,23 +120,39 @@ Page({
     this.setData({ formIcon: event.detail.value.slice(0, 4) });
   },
 
+  onParentChange(event: { detail: { value: string } }): void {
+    const index = Number(event.detail.value);
+    const option = this.data.parentOptions[index] ?? this.data.parentOptions[0];
+    this.setData({ parentIndex: index, formParentId: option._id, parentName: option.name });
+  },
+
   onSave(): void {
     const name = this.data.formName.trim();
     if (!name) {
       showErrorToast('请输入分类名称');
       return;
     }
-    if (this.data.editId) {
-      updateAccount(this.data.editId, { name, icon: this.data.formIcon });
-      showSuccessToast('已更新');
-    } else {
-      createAccount({
-        name,
-        type: this.data.type,
-        icon: this.data.formIcon,
-        color: TOKEN_ACCENT,
-      });
-      showSuccessToast('已添加');
+    try {
+      if (this.data.editId) {
+        updateAccount(this.data.editId, {
+          name,
+          icon: this.data.formIcon,
+          parentId: this.data.formParentId || null,
+        });
+        showSuccessToast('已更新');
+      } else {
+        createAccount({
+          name,
+          type: this.data.type,
+          icon: this.data.formIcon,
+          color: TOKEN_ACCENT,
+          parentId: this.data.formParentId || null,
+        });
+        showSuccessToast('已添加');
+      }
+    } catch (error) {
+      showErrorToast(error instanceof Error ? error.message : '保存失败');
+      return;
     }
     this.setData({ showAdd: false });
     this.reload();
@@ -107,6 +164,10 @@ Page({
     if (!account) return;
     if (account.builtIn) {
       showErrorToast('预设分类不可删除');
+      return;
+    }
+    if (this.data.accounts.some((a) => a.parentId === id)) {
+      showErrorToast('请先删除或调整该分类下的子分类');
       return;
     }
     const confirmed = await new Promise<boolean>((resolve) => {

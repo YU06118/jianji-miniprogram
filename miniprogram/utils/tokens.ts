@@ -8,3 +8,5 @@ export const TOKEN_TEXT_1 = '#F2F0FA';
 export const TOKEN_TEXT_2 = '#A9A3C4';
 export const TOKEN_TEXT_3 = '#8B84A6';
 export const TOKEN_DIVIDER = 'rgba(255,255,255,0.08)';
+export const TOKEN_BG_DARK = '#0B0716';
+export const TOKEN_CARD_DARK = 'rgba(255,255,255,0.06)';

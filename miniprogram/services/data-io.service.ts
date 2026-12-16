@@ -1,14 +1,22 @@
 import { buildExportPayload, validateImport } from './import.service';
-import { CURRENT_SCHEMA_VERSION, migratePayload, normalizeBudgets } from '../utils/migration';
+import {
+  CURRENT_SCHEMA_VERSION,
+  migratePayload,
+  normalizeBudgets,
+  normalizeRecurringRules,
+} from '../utils/migration';
 import {
   readAllRecords,
   readAllAccounts,
   readAllBudgets,
+  readAllRecurring,
   saveRecords,
   saveAccounts,
   saveBudgets,
+  saveRecurring,
 } from '../utils/storage';
 import { reportError } from '../utils/logger';
+import { normalizeTags } from '../utils/tags';
 
 export function exportFileName(): string {
   const d = new Date();
@@ -21,7 +29,8 @@ export function buildExportFromStorage(): ReturnType<typeof buildExportPayload> 
     readAllAccounts(),
     readAllRecords(),
     readAllBudgets(),
-    CURRENT_SCHEMA_VERSION
+    CURRENT_SCHEMA_VERSION,
+    readAllRecurring()
   );
 }
 
@@ -107,7 +116,14 @@ export function readImportFile(filePath: string): ReturnType<typeof validateImpo
     return validateImport(migrated);
   } catch (error) {
     reportError('readImportFile', error);
-    return { valid: false, errors: ['文件读取或解析失败'], accounts: [], records: [], budgets: [] };
+    return {
+      valid: false,
+      errors: ['文件读取或解析失败'],
+      accounts: [],
+      records: [],
+      budgets: [],
+      recurring: [],
+    };
   }
 }
 
@@ -118,12 +134,19 @@ export function applyImport(result: ReturnType<typeof validateImport>): boolean 
     accounts: readAllAccounts(),
     records: readAllRecords(),
     budgets: readAllBudgets(),
+    recurring: readAllRecurring(),
   };
   try {
     saveAccounts(result.accounts);
-    saveRecords(result.records);
+    saveRecords(
+      result.records.map((r) => ({
+        ...r,
+        tags: normalizeTags(r.tags),
+      }))
+    );
     // 旧备份可能没有墓碑字段，落盘前补齐，避免读回时被当成硬删除
     saveBudgets(normalizeBudgets(result.budgets));
+    saveRecurring(normalizeRecurringRules(result.recurring ?? []));
     return true;
   } catch (error) {
     reportError('applyImport', error);
@@ -131,6 +154,7 @@ export function applyImport(result: ReturnType<typeof validateImport>): boolean 
     saveAccounts(backup.accounts);
     saveRecords(backup.records);
     saveBudgets(backup.budgets);
+    saveRecurring(backup.recurring);
     return false;
   }
 }

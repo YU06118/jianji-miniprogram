@@ -31,6 +31,18 @@
       </view>
     </glass-card>
 
+    <glass-card padded extClass="stats-insights">
+      <view class="stats-insights__item">
+        <text class="stats-insights__label">支出环比</text>
+        <text class="stats-insights__value {{momUp ? 'text-expense' : (momDown ? 'text-income' : '')}}">{{momText}}</text>
+      </view>
+      <view class="stats-overview__divider" />
+      <view class="stats-insights__item">
+        <text class="stats-insights__label">日均支出</text>
+        <text class="stats-insights__value num">¥{{dailyAvgText}}</text>
+      </view>
+    </glass-card>
+
     <view wx:if="{{empty}}" class="stats-empty">
       <view class="stats-empty__icon">◌</view>
       <view class="stats-empty__text">本月暂无数据</view>
@@ -39,8 +51,14 @@
 
     <block wx:else>
       <glass-card padded extClass="stats-card">
-        <view class="stats-card__title">支出构成</view>
-        <view wx:if="{{!hasExpense}}" class="stats-budget-empty">本月没有支出</view>
+        <view class="stats-card__head">
+          <view class="stats-card__title">{{ratioType === 'income' ? '收入构成' : '支出构成'}}</view>
+          <view class="stats-switch">
+            <view class="stats-switch__item {{ratioType === 'expense' ? 'stats-switch__item--active' : ''}}" data-type="expense" bindtap="onRatioTypeChange">支出</view>
+            <view class="stats-switch__item {{ratioType === 'income' ? 'stats-switch__item--active' : ''}}" data-type="income" bindtap="onRatioTypeChange">收入</view>
+          </view>
+        </view>
+        <view wx:if="{{!hasRatioData}}" class="stats-budget-empty">本月没有{{ratioType === 'income' ? '收入' : '支出'}}</view>
         <block wx:else>
           <chart-donut
             segments="{{segments}}"
@@ -64,6 +82,48 @@
       <glass-card padded extClass="stats-card">
         <view class="stats-card__title">近 6 月支出趋势</view>
         <chart-bar bars="{{barData}}" barColor="{{barColor}}" highlightColor="{{barHighlightColor}}" />
+      </glass-card>
+
+      <glass-card padded extClass="stats-card">
+        <view class="stats-card__title">消费日历</view>
+        <view class="cal-weekdays">
+          <view wx:for="{{calendarWeekdays}}" wx:key="*this" class="cal-weekday">{{item}}</view>
+        </view>
+        <view class="cal-grid">
+          <view
+            wx:for="{{calendarCells}}"
+            wx:key="index"
+            class="cal-cell {{item.day === 0 ? 'cal-cell--blank' : ''}}"
+            data-date="{{item.date}}"
+            bindtap="onCalendarDayTap"
+          >
+            <block wx:if="{{item.day > 0}}">
+              <view wx:if="{{item.level > 0}}" class="cal-cell__tint cal-cell__tint--{{item.level}}" />
+              <text class="cal-cell__day">{{item.day}}</text>
+              <text wx:if="{{item.expenseShort}}" class="cal-cell__amount">{{item.expenseShort}}</text>
+            </block>
+          </view>
+        </view>
+      </glass-card>
+
+      <glass-card padded extClass="stats-card">
+        <view class="stats-card__title">支出排行 TOP 5</view>
+        <view wx:if="{{topList.length === 0}}" class="stats-budget-empty">本月没有支出</view>
+        <view
+          wx:for="{{topList}}"
+          wx:key="id"
+          class="stats-top"
+          data-id="{{item.id}}"
+          bindtap="onTopTap"
+        >
+          <view class="stats-top__rank">{{index + 1}}</view>
+          <view class="stats-top__icon">{{item.icon}}</view>
+          <view class="stats-top__body">
+            <view class="stats-top__name">{{item.name}}</view>
+            <view class="stats-top__note">{{item.date}}{{item.note ? ' · ' + item.note : ''}}</view>
+          </view>
+          <text class="stats-top__amount text-expense num">− ¥{{item.amountText}}</text>
+        </view>
       </glass-card>
 
       <glass-card padded extClass="stats-card">
@@ -92,4 +152,23 @@
       </glass-card>
     </block>
   </view>
+
+  <glass-sheet show="{{calendarSheetShow}}" title="{{calendarSelectedDate}}" bind:close="onCalendarClose">
+    <view class="cal-sheet__summary">{{calendarDaySummary}}</view>
+    <view wx:if="{{calendarDayItems.length === 0}}" class="stats-budget-empty">当天没有记录</view>
+    <view
+      wx:for="{{calendarDayItems}}"
+      wx:key="id"
+      class="cal-sheet__item"
+      data-id="{{item.id}}"
+      bindtap="onCalendarItemTap"
+    >
+      <view class="cal-sheet__icon">{{item.icon}}</view>
+      <view class="cal-sheet__body">
+        <view class="cal-sheet__name">{{item.name}}</view>
+        <view wx:if="{{item.note}}" class="cal-sheet__note">{{item.note}}</view>
+      </view>
+      <text class="cal-sheet__amount {{item.type === 'income' ? 'text-income' : 'text-expense'}}">{{item.type === 'income' ? '+' : '−'}} ¥{{item.amountText}}</text>
+    </view>
+  </glass-sheet>
 </view>

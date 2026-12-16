@@ -5,6 +5,9 @@
     <view class="budget-head">
       <view class="budget-head__month">{{month}} 预算</view>
       <view class="budget-head__hint">选择条目后设置金额</view>
+      <view class="budget-head__copy">
+        <glass-button variant="secondary" block bind:tapbutton="onCopyPrevious">沿用上月预算</glass-button>
+      </view>
     </view>
 
     <glass-card padded extClass="budget-list">

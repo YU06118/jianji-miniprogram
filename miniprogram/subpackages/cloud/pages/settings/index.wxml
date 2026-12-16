@@ -24,7 +24,7 @@
     </glass-card>
 
     <glass-card padded>
-      <view class="cloud-desc">开启前需在云开发控制台初始化集合并部署 sync 云函数，详见 README「云开发初始化」。同步遵循「仅创建者可读写」与后写为准策略，软删除墓碑会一并同步。</view>
+      <view class="cloud-desc">开启前需在云开发控制台创建 accounts / records / budgets / recurring 集合，并部署 sync 云函数，详见 README「云开发初始化」。同步遵循「仅创建者可读写」与后写为准策略，软删除墓碑会一并同步。</view>
       <view class="cloud-link" bindtap="goToPrivacy">查看隐私指引 ›</view>
     </glass-card>
   </view>

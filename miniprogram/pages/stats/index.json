@@ -5,6 +5,7 @@
     "glass-button": "../../components/glass-button/index",
     "number-roller": "../../components/number-roller/index",
     "chart-donut": "../../components/chart-donut/index",
-    "chart-bar": "../../components/chart-bar/index"
+    "chart-bar": "../../components/chart-bar/index",
+    "glass-sheet": "../../components/glass-sheet/index"
   }
 }

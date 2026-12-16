@@ -8,16 +8,20 @@
     </glass-card>
 
     <view class="mine-section">
-      <glass-cell title="分类管理" desc="自定义收支分类" icon="◇" data-url="/pages/category-manage/index" bind:tapcell="goTo" />
+      <glass-cell title="分类管理" desc="自定义收支分类与二级分类" icon="◇" data-url="/pages/category-manage/index" bind:tapcell="goTo" />
+      <glass-cell title="周期记账" desc="房租、订阅、工资按月自动生成" icon="↻" data-url="/pages/recurring/index" bind:tapcell="goTo" />
       <glass-cell title="预算设置" desc="月度总预算与分类预算" icon="◈" data-url="/pages/budget-manage/index" bind:tapcell="goTo" />
+      <glass-cell title="年度报告" desc="全年收支、月度趋势与消费排行" icon="★" data-url="/pages/annual-report/index" bind:tapcell="goTo" />
     </view>
 
     <view class="mine-section">
+      <glass-cell title="最近删除" desc="误删记录可恢复" icon="🗑" data-url="/pages/trash/index" bind:tapcell="goTo" />
       <glass-cell title="数据管理" desc="导出备份 / 导入恢复" icon="⇅" data-url="/pages/data-manage/index" bind:tapcell="goTo" />
-      <glass-cell title="云同步" desc="默认关闭，可插拔" icon="☁" data-url="/subpackages/cloud/pages/settings/index" bind:tapcell="goTo" />
+      <glass-cell title="云同步" desc="{{syncDesc}}" icon="☁" data-url="/subpackages/cloud/pages/settings/index" bind:tapcell="goTo" />
     </view>
 
     <view class="mine-section">
+      <glass-cell title="外观主题" desc="{{themeDesc}}" icon="◐" bind:tapcell="onToggleTheme" />
       <glass-cell title="隐私指引" desc="数据用途与用户权利" icon="🛡" data-url="/pages/privacy/index" bind:tapcell="goTo" />
       <glass-cell title="用户协议" desc="服务条款与免责说明" icon="📄" data-url="/pages/terms/index" bind:tapcell="goTo" />
       <glass-cell title="关于简记" desc="版本与说明" icon="◉" data-url="/pages/about/index" bind:tapcell="goTo" />

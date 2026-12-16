@@ -107,4 +107,21 @@ describe('migratePayload', () => {
     const twice = migratePayload(once);
     expect(twice.budgets).toEqual(once.budgets);
   });
+
+  it('v3 迁移补 parentId、tags 并归一周期规则', () => {
+    const result = migratePayload({
+      schemaVersion: 2,
+      accounts: [{ _id: 'a1', name: '餐饮', type: 'expense' }],
+      records: [{ _id: 'r1', amountInCents: 100, date: '2026-01-01', tags: [' 吃饭 ', '吃饭'] }],
+      recurring: [{ _id: 'rc1', amountInCents: 1000, dayOfMonth: 99, startMonth: '2026-01' }],
+    });
+    expect(result.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(result.accounts?.[0].parentId).toBeNull();
+    expect(result.records?.[0].tags).toEqual(['吃饭']);
+    expect(result.recurring?.[0].dayOfMonth).toBe(31);
+    expect(result.recurring?.[0].enabled).toBe(true);
+    expect(result.recurring?.[0].isDeleted).toBe(false);
+    const twice = migratePayload(result);
+    expect(twice).toEqual(result);
+  });
 });
