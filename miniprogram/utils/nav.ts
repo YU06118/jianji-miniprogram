@@ -1,5 +1,6 @@
 import type { CompatInfo } from '../types';
 import { getSystemInfoSnapshot } from './wxPromise';
+import { getReduceMotion, withMotionClass } from './motion';
 import { getThemeMode, withThemeClass } from './theme';
 
 const CAPSULE_GAP = 8;
@@ -40,7 +41,13 @@ export function getThemeBootstrap(): ThemeBootstrap {
   const compat = app.globalData?.compat ?? null;
   return {
     compat: compat
-      ? { ...compat, rootClass: withThemeClass(compat.rootClass, getThemeMode()) }
+      ? {
+          ...compat,
+          rootClass: withMotionClass(
+            withThemeClass(compat.rootClass, getThemeMode()),
+            getReduceMotion()
+          ),
+        }
       : null,
     navSafeTop: app.globalData?.navSafeTop ?? 0,
   };

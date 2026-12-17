@@ -1,14 +1,22 @@
 @import './theme.wxss';
 
 page {
-  background: linear-gradient(180deg, var(--color-bg-top) 0%, var(--color-bg-bottom) 100%);
-  background-attachment: fixed;
+  background: var(--color-bg-bottom);
   color: var(--color-text-1);
   font-family: var(--font-family);
   font-size: var(--fs-body);
-  line-height: 1.5;
+  line-height: var(--lh-body);
   min-height: 100vh;
   box-sizing: border-box;
+}
+
+.theme-root {
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--color-bg-top) 0%, var(--color-bg-bottom) 100%);
+  color: var(--color-text-1);
+  font-family: var(--font-family);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
 }
 
 view,
@@ -83,46 +91,71 @@ scroll-view {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-
 @keyframes anim-page-content-enter-kf {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(18px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 .anim-page-enter-idle .page-content {
   opacity: 1;
-  transform: translateY(8px);
+  transform: translateY(18px) scale(0.985);
 }
 
 .anim-page-enter-a .page-content,
 .anim-page-enter-b .page-content {
-  animation: anim-page-content-enter-kf var(--dur-page-enter) var(--ease-standard);
+  animation: anim-page-content-enter-kf var(--dur-page-enter) var(--ease-enter) both;
 }
-
 
 @keyframes anim-tab-enter-kf {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(16px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 .anim-tab-enter-a {
-  animation: anim-tab-enter-kf var(--dur-medium) var(--ease-standard);
+  animation: anim-tab-enter-kf var(--dur-page-enter) var(--ease-enter) both;
 }
 
 .anim-tab-enter-b {
-  animation: anim-tab-enter-kf var(--dur-medium) var(--ease-standard);
+  animation: anim-tab-enter-kf var(--dur-page-enter) var(--ease-enter) both;
+}
+
+@keyframes empty-enter-kf {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes bar-grow-kf {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.motion-reduce .home-record--enter,
+.motion-reduce .stats-ratio__fill,
+.motion-reduce .stats-budget__fill,
+.motion-reduce .search-result {
+  animation-delay: 0ms !important;
 }
 
 .page-content--under-nav {

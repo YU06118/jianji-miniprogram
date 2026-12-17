@@ -2,9 +2,9 @@
   <view class="date-wheel__mask" />
   <view class="date-wheel__panel" catch:tap="noop">
     <view class="date-wheel__bar">
-      <view class="date-wheel__btn" catch:tap="onCancel">取消</view>
-      <view class="date-wheel__btn date-wheel__btn--accent" catch:tap="onToday">今天</view>
-      <view class="date-wheel__btn date-wheel__btn--ok" catch:tap="onOk">确定</view>
+      <view class="date-wheel__btn" hover-class="date-wheel__btn--pressed" hover-start-time="0" hover-stay-time="70" catch:tap="onCancel">取消</view>
+      <view class="date-wheel__btn date-wheel__btn--accent" hover-class="date-wheel__btn--pressed" hover-start-time="0" hover-stay-time="70" catch:tap="onToday">今天</view>
+      <view class="date-wheel__btn date-wheel__btn--ok" hover-class="date-wheel__btn--pressed" hover-start-time="0" hover-stay-time="70" catch:tap="onOk">确定</view>
     </view>
     <view class="date-wheel__cols">
       <scroll-view

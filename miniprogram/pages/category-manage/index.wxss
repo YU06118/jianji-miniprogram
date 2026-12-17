@@ -12,12 +12,20 @@
   color: var(--color-text-2);
   border-radius: var(--radius-button);
   background: var(--color-glass-fill);
-  transition: color var(--dur-short) var(--ease-standard);
+  transition:
+    transform var(--dur-micro) var(--ease-standard),
+    opacity var(--dur-micro) var(--ease-standard);
 }
 
 .cat-tab--active {
   color: var(--color-accent);
   background: var(--color-glass-highlight);
+  transform: scale(1.02);
+}
+
+.cat-tab--pressed {
+  transform: scale(0.95);
+  opacity: var(--opacity-pressed);
 }
 
 .cat-item {
@@ -79,6 +87,14 @@
   color: var(--color-text-2);
   border-radius: var(--radius-input);
   background: var(--color-glass-fill);
+  transition:
+    transform var(--dur-micro) var(--ease-standard),
+    opacity var(--dur-micro) var(--ease-standard);
+}
+
+.cat-item__btn--pressed {
+  transform: scale(0.88);
+  opacity: var(--opacity-pressed);
 }
 
 .cat-item__btn--danger {

@@ -15,6 +15,9 @@
         wx:for="{{items}}"
         wx:key="key"
         class="budget-item {{selectedIndex === index ? 'budget-item--active' : ''}}"
+        hover-class="budget-item--pressed"
+        hover-start-time="0"
+        hover-stay-time="70"
         data-index="{{index}}"
         bindtap="onSelect"
       >

@@ -3,6 +3,7 @@
   font-size: var(--fs-body);
   color: var(--color-text-2);
   padding: var(--sp-7) 0;
+  animation: empty-enter-kf var(--dur-medium) var(--ease-enter) both;
 }
 
 .rc-empty__hint {
@@ -65,6 +66,14 @@
   background: var(--color-glass-fill);
   color: var(--color-text-2);
   font-size: var(--fs-caption);
+  transition:
+    transform var(--dur-micro) var(--ease-standard),
+    opacity var(--dur-micro) var(--ease-standard);
+}
+
+.rc-item__action--pressed {
+  transform: scale(0.92);
+  opacity: var(--opacity-pressed);
 }
 
 .rc-item__action--danger {
@@ -106,6 +115,14 @@
   font-size: var(--fs-caption);
   color: var(--color-text-2);
   background: var(--color-glass-fill);
+  transition:
+    transform var(--dur-micro) var(--ease-standard),
+    opacity var(--dur-micro) var(--ease-standard);
+}
+
+.rc-chip--pressed {
+  transform: scale(0.93);
+  opacity: var(--opacity-pressed);
 }
 
 .rc-chip--active {

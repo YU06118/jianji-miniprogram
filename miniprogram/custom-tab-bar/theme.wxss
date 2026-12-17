@@ -11,7 +11,7 @@
   --color-text-1: #f2f0fa;
   --color-text-2: #a9a3c4;
   --color-text-3: #8b84a6;
-  --color-text-weak: #6e6889;
+  --color-text-weak: #7f7899;
   --color-divider: rgba(255, 255, 255, 0.08);
   --color-glass-fill: rgba(255, 255, 255, 0.08);
   --color-glass-fallback: rgba(20, 16, 40, 0.72);
@@ -49,9 +49,17 @@
 
   --fs-amount-lg: 40px;
   --fs-amount-md: 34px;
+  --fs-title-lg: 26px;
   --fs-title: 20px;
   --fs-body: 15px;
   --fs-caption: 12px;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --lh-tight: 1.2;
+  --lh-body: 1.5;
+  --lh-loose: 1.8;
   --font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
 
   --shadow-card: 0 12px 40px rgba(0, 0, 0, 0.45);
@@ -61,23 +69,72 @@
   --z-sheet: 200;
   --z-toast: 300;
 
-  --dur-micro: 120ms;
-  --dur-short: 200ms;
-  --dur-page-enter: 220ms;
-  --dur-medium: 320ms;
+  --dur-micro: 140ms;
+  --dur-short: 220ms;
+  --dur-page-enter: 320ms;
+  --dur-medium: 360ms;
   --dur-long: 480ms;
-  --dur-enter: 520ms;
-  --dur-num: 600ms;
+  --dur-enter: 460ms;
+  --dur-num: 520ms;
+  --dur-stagger: 34ms;
   --ease-standard: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-emphasis: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --scale-press: 0.98;
+  --scale-press: 0.96;
+  --scale-press-soft: 0.975;
+  --opacity-pressed: 0.86;
 
   --glass-blur: blur(20px) saturate(180%);
   --noise-opacity: 0.04;
-  --texture-noise: none; 
+  --texture-noise: none;
 
   --size-tabbar-h: 56px;
   --size-fab: 56px;
   --size-icon: 24px;
+}
+
+.theme-root--light {
+  --color-bg-top: #fbf9ff;
+  --color-bg-bottom: #e9e3f7;
+  --color-brand-gradient: linear-gradient(160deg, #8d7ae6 0%, #6d5bd0 45%, #d9d0f8 100%);
+  --color-accent: #5b49b8;
+  --color-purple-2: #6f60c0;
+  --color-purple-3: #e4def6;
+  --color-income: #0b7f62;
+  --color-expense: #c83252;
+  --color-warning: #a86206;
+  --color-text-1: #1b1630;
+  --color-text-2: #48405f;
+  --color-text-3: #5f5878;
+  --color-text-weak: #746e8c;
+  --color-divider: rgba(31, 26, 51, 0.11);
+  --color-glass-fill: rgba(255, 255, 255, 0.76);
+  --color-glass-fallback: rgba(250, 247, 255, 0.92);
+  --color-glass-highlight: rgba(255, 255, 255, 0.96);
+  --color-tab-inactive: #5d5678;
+  --color-tab-bg: rgba(250, 248, 255, 0.96);
+  --color-tab-bg-solid: rgba(250, 248, 255, 1);
+  --color-tab-line: rgba(31, 26, 51, 0.14);
+  --color-glow-a: rgba(139, 123, 232, 0.22);
+  --color-glow-b: rgba(94, 79, 181, 0.14);
+  --color-glow-c: rgba(255, 255, 255, 0.32);
+  --color-mask-solid: #ffffff;
+  --color-overlay: rgba(31, 26, 51, 0.36);
+  --color-danger-tint: rgba(200, 50, 82, 0.12);
+  --color-income-tint: rgba(11, 127, 98, 0.12);
+  --color-warning-tint: rgba(168, 98, 6, 0.14);
+  --shadow-card: 0 14px 36px rgba(56, 44, 110, 0.16);
+  --shadow-sheet: 0 -8px 28px rgba(56, 44, 110, 0.18);
+}
+
+.motion-reduce {
+  --dur-micro: 1ms;
+  --dur-short: 1ms;
+  --dur-page-enter: 1ms;
+  --dur-medium: 1ms;
+  --dur-long: 1ms;
+  --dur-enter: 1ms;
+  --dur-num: 1ms;
+  --dur-stagger: 0ms;
 }

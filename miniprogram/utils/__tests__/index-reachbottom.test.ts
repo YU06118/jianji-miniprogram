@@ -3,6 +3,7 @@ import { setStorageAdapter, STORAGE_KEYS } from '../storage';
 import type { StorageAdapter } from '../storage';
 import { updateAccount } from '../../services/category.service';
 import { queryRecords, PAGE_SIZE } from '../../services/record.service';
+import { setReduceMotion } from '../motion';
 import { TOKEN_ACCENT } from '../tokens';
 
 jest.mock('../../services/record.service', () => {
@@ -17,21 +18,21 @@ interface ViewGroupLike {
   expenseText: string;
   incomeText: string;
   hasIncome: boolean;
-  records: Array<{ _id: string; name: string; amountText: string }>;
+  records: Array<{ _id: string; name: string; amountText: string; enterDelay?: number }>;
 }
 
 interface PageConfigLike {
   data: Record<string, unknown>;
   onShow(): void;
   refresh(): void;
-  buildViewGroups(records: BillRecord[]): ViewGroupLike[];
+  buildViewGroups(records: BillRecord[], animate?: boolean): ViewGroupLike[];
   onReachBottom(): void;
 }
 
 interface MockPageThis {
   data: Record<string, unknown>;
   accountMap: Record<string, Account>;
-  buildViewGroups(records: BillRecord[]): ViewGroupLike[];
+  buildViewGroups(records: BillRecord[], animate?: boolean): ViewGroupLike[];
   setData(patch: Record<string, unknown>): void;
   refresh(): void;
 }
@@ -245,6 +246,33 @@ describe('首页分类映射与刷新', () => {
     adapter.setItem(STORAGE_KEYS.accounts, JSON.stringify([]));
     ctx.refresh();
     expect((ctx.data.groups as ViewGroupLike[])[0].records[0].name).toBe('未分类');
+  });
+
+  it('P1 列表入场：只给前 8 条错峰延迟，减少动效时全部关闭', () => {
+    const config = captured as PageConfigLike;
+    setStorageAdapter(memoryAdapter());
+    const records = Array.from({ length: 10 }, (_, i) => makeRecord(i, '2026-11-26'));
+    const ctx = makeContext(config, []);
+    const groups = (
+      config.buildViewGroups as (
+        this: MockPageThis,
+        list: BillRecord[],
+        animate?: boolean
+      ) => ViewGroupLike[]
+    ).call(ctx, records, true);
+    expect(groups[0].records.map((r) => r.enterDelay)).toEqual([
+      0, 34, 68, 102, 136, 170, 204, 238, -1, -1,
+    ]);
+
+    setReduceMotion(true);
+    const reduced = (
+      config.buildViewGroups as (
+        this: MockPageThis,
+        list: BillRecord[],
+        animate?: boolean
+      ) => ViewGroupLike[]
+    ).call(ctx, records, true);
+    expect(reduced[0].records.every((r) => r.enterDelay === -1)).toBe(true);
   });
 
   it('P2-1 回归：首次 onShow 不重复刷新，从其它页返回时刷新', () => {

@@ -12,22 +12,22 @@
         bindconfirm="onSearch"
       />
       <view class="search-filter">
-        <view class="search-chip {{type === 'expense' ? 'search-chip--active' : ''}}" data-type="expense" bindtap="onTypeChange">支出</view>
-        <view class="search-chip {{type === 'income' ? 'search-chip--active' : ''}}" data-type="income" bindtap="onTypeChange">收入</view>
+        <view class="search-chip {{type === 'expense' ? 'search-chip--active' : ''}}" hover-class="search-chip--pressed" hover-start-time="0" hover-stay-time="70" data-type="expense" bindtap="onTypeChange">支出</view>
+        <view class="search-chip {{type === 'income' ? 'search-chip--active' : ''}}" hover-class="search-chip--pressed" hover-start-time="0" hover-stay-time="70" data-type="income" bindtap="onTypeChange">收入</view>
         <picker range="{{accounts}}" range-key="name" value="{{accountIndex >= 0 ? accountIndex : 0}}" bindchange="onAccountChange">
-          <view class="search-chip">{{accountIndex >= 0 ? accounts[accountIndex].name : '全部分类'}}</view>
+          <view class="search-chip" hover-class="search-chip--pressed" hover-start-time="0" hover-stay-time="70">{{accountIndex >= 0 ? accounts[accountIndex].name : '全部分类'}}</view>
         </picker>
       </view>
 
       <view class="search-range">
         <picker class="search-range__picker" mode="date" value="{{startDate}}" end="{{endDate || '2099-12-31'}}" bindchange="onStartDateChange">
-          <view class="search-chip search-chip--date">{{startDate || '开始日期'}}</view>
+          <view class="search-chip search-chip--date" hover-class="search-chip--pressed" hover-start-time="0" hover-stay-time="70">{{startDate || '开始日期'}}</view>
         </picker>
         <text class="search-range__sep">至</text>
         <picker class="search-range__picker" mode="date" value="{{endDate}}" start="{{startDate || '2000-01-01'}}" bindchange="onEndDateChange">
-          <view class="search-chip search-chip--date">{{endDate || '结束日期'}}</view>
+          <view class="search-chip search-chip--date" hover-class="search-chip--pressed" hover-start-time="0" hover-stay-time="70">{{endDate || '结束日期'}}</view>
         </picker>
-        <view wx:if="{{startDate || endDate}}" class="search-chip" bindtap="onClearDate">清空</view>
+        <view wx:if="{{startDate || endDate}}" class="search-chip" hover-class="search-chip--pressed" hover-start-time="0" hover-stay-time="70" bindtap="onClearDate">清空</view>
       </view>
 
       <view class="search-amounts">
@@ -57,6 +57,9 @@
           wx:for="{{sortOptions}}"
           wx:key="value"
           class="search-chip {{sortBy === item.value ? 'search-chip--active' : ''}}"
+          hover-class="search-chip--pressed"
+          hover-start-time="0"
+          hover-stay-time="70"
           data-sort="{{item.value}}"
           bindtap="onSortChange"
         >{{item.label}}</view>
@@ -67,6 +70,9 @@
           wx:for="{{historyTags}}"
           wx:key="*this"
           class="search-chip {{tag === item ? 'search-chip--active' : ''}}"
+          hover-class="search-chip--pressed"
+          hover-start-time="0"
+          hover-stay-time="70"
           data-tag="{{item}}"
           bindtap="onTagTap"
         >#{{item}}</view>
@@ -82,9 +88,19 @@
       共 {{totalCount}} 笔 · 支出 ¥{{totalExpenseText}} · 收入 ¥{{totalIncomeText}}
     </view>
 
-    <view wx:if="{{searched && results.length === 0}}" class="search-empty">没有匹配的记录</view>
+    <view wx:if="{{searched && results.length === 0}}" class="search-empty search-empty--state">没有匹配的记录</view>
 
-    <view wx:for="{{results}}" wx:key="id" class="search-result" data-id="{{item.id}}" bindtap="onOpenDetail">
+    <view
+      wx:for="{{results}}"
+      wx:key="id"
+      class="search-result"
+      style="animation-delay: {{(index % 8) * 28}}ms"
+      hover-class="search-result--pressed"
+      hover-start-time="0"
+      hover-stay-time="70"
+      data-id="{{item.id}}"
+      bindtap="onOpenDetail"
+    >
       <view class="search-result__icon">{{item.icon}}</view>
       <view class="search-result__body">
         <view class="search-result__name">{{item.name}} · {{item.date}}</view>

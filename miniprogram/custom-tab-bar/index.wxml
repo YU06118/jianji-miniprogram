@@ -1,4 +1,4 @@
-<view class="theme-root tabbar {{fallback ? 'tabbar--fallback' : ''}}">
+<view class="{{rootClass}} tabbar {{fallback ? 'tabbar--fallback' : ''}}">
   <view
     wx:for="{{list}}"
     wx:key="pagePath"

@@ -1,1 +1,1 @@
-<text class="number-roller num">{{text}}</text>
+<text class="number-roller num {{rolling ? 'number-roller--rolling' : ''}}">{{text}}</text>

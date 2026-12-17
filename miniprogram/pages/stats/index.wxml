@@ -2,10 +2,10 @@
   <view class="bg-glow" />
   <view class="page-content {{enterSeq === 1 ? 'anim-tab-enter-a' : (enterSeq === 2 ? 'anim-tab-enter-b' : '')}}">
     <view class="stats-toolbar">
-      <view class="stats-toolbar__arrow" bindtap="onPrevMonth">‹</view>
+      <view class="stats-toolbar__arrow" hover-class="stats-toolbar__arrow--pressed" hover-start-time="0" hover-stay-time="80" bindtap="onPrevMonth">‹</view>
       <text class="stats-toolbar__label">{{currentMonth}}</text>
-      <view class="stats-toolbar__arrow" bindtap="onNextMonth">›</view>
-      <view class="stats-toolbar__budget" bindtap="goToBudget">预算设置</view>
+      <view class="stats-toolbar__arrow" hover-class="stats-toolbar__arrow--pressed" hover-start-time="0" hover-stay-time="80" bindtap="onNextMonth">›</view>
+      <view class="stats-toolbar__budget" hover-class="stats-toolbar__budget--pressed" hover-start-time="0" hover-stay-time="80" bindtap="goToBudget">预算设置</view>
     </view>
 
     <glass-card padded extClass="stats-overview">
@@ -54,8 +54,8 @@
         <view class="stats-card__head">
           <view class="stats-card__title">{{ratioType === 'income' ? '收入构成' : '支出构成'}}</view>
           <view class="stats-switch">
-            <view class="stats-switch__item {{ratioType === 'expense' ? 'stats-switch__item--active' : ''}}" data-type="expense" bindtap="onRatioTypeChange">支出</view>
-            <view class="stats-switch__item {{ratioType === 'income' ? 'stats-switch__item--active' : ''}}" data-type="income" bindtap="onRatioTypeChange">收入</view>
+            <view class="stats-switch__item {{ratioType === 'expense' ? 'stats-switch__item--active' : ''}}" hover-class="stats-switch__item--pressed" hover-start-time="0" hover-stay-time="70" data-type="expense" bindtap="onRatioTypeChange">支出</view>
+            <view class="stats-switch__item {{ratioType === 'income' ? 'stats-switch__item--active' : ''}}" hover-class="stats-switch__item--pressed" hover-start-time="0" hover-stay-time="70" data-type="income" bindtap="onRatioTypeChange">收入</view>
           </view>
         </view>
         <view wx:if="{{!hasRatioData}}" class="stats-budget-empty">本月没有{{ratioType === 'income' ? '收入' : '支出'}}</view>
@@ -70,7 +70,7 @@
               <view class="stats-ratio__dot" style="background: {{item.color}}" />
               <text class="stats-ratio__name">{{item.name}}</text>
               <view class="stats-ratio__bar">
-                <view class="stats-ratio__fill" style="width: {{item.percent}}%; background: {{item.color}}" />
+                <view class="stats-ratio__fill" style="width: {{item.percent}}%; background: {{item.color}}; animation-delay: {{index * 35}}ms" />
               </view>
               <text class="stats-ratio__value num">{{item.amountText}}</text>
               <text class="stats-ratio__percent num">{{item.percent}}%</text>
@@ -94,6 +94,9 @@
             wx:for="{{calendarCells}}"
             wx:key="index"
             class="cal-cell {{item.day === 0 ? 'cal-cell--blank' : ''}}"
+            hover-class="{{item.day > 0 ? 'cal-cell--pressed' : 'none'}}"
+            hover-start-time="0"
+            hover-stay-time="70"
             data-date="{{item.date}}"
             bindtap="onCalendarDayTap"
           >
@@ -113,6 +116,9 @@
           wx:for="{{topList}}"
           wx:key="id"
           class="stats-top"
+          hover-class="stats-top--pressed"
+          hover-start-time="0"
+          hover-stay-time="70"
           data-id="{{item.id}}"
           bindtap="onTopTap"
         >
@@ -141,7 +147,7 @@
             <view class="stats-budget__track">
               <view
                 class="stats-budget__fill {{item.over ? 'stats-budget__fill--over' : (item.warning ? 'stats-budget__fill--warning' : '')}}"
-                style="width: {{item.percent}}%"
+                style="width: {{item.percent}}%; animation-delay: {{index * 45}}ms"
               />
             </view>
             <view class="stats-budget__foot {{item.over ? 'text-expense' : ''}}">
@@ -160,6 +166,9 @@
       wx:for="{{calendarDayItems}}"
       wx:key="id"
       class="cal-sheet__item"
+      hover-class="cal-sheet__item--pressed"
+      hover-start-time="0"
+      hover-stay-time="70"
       data-id="{{item.id}}"
       bindtap="onCalendarItemTap"
     >

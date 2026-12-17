@@ -1,3 +1,11 @@
 .number-roller {
-  font-variant-numeric: tabular-nums;
+  display: inline-block;
+  transform-origin: right bottom;
+  transition:
+    transform var(--dur-micro) var(--ease-standard),
+    opacity var(--dur-micro) var(--ease-standard);
+}
+
+.number-roller--rolling {
+  transform: scale(1.04);
 }

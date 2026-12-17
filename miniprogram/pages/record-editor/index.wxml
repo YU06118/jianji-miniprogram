@@ -1,15 +1,21 @@
 <view class="theme-root editor-root {{compat && compat.rootClass ? compat.rootClass : ''}} {{closing ? 'editor-root--closing' : ''}}" style="--nav-safe-top: {{navSafeTop}}px">
   <view class="bg-glow" />
   <view class="editor-header">
-    <view class="editor-close" bindtap="onClose">✕</view>
+    <view class="editor-close" hover-class="editor-close--pressed" hover-start-time="0" hover-stay-time="80" bindtap="onClose">✕</view>
     <view class="editor-tabs">
       <view
         class="editor-tab {{type === 'expense' ? 'editor-tab--active' : ''}}"
+        hover-class="editor-tab--pressed"
+        hover-start-time="0"
+        hover-stay-time="70"
         data-type="expense"
         bindtap="onTypeChange"
       >支出</view>
       <view
         class="editor-tab {{type === 'income' ? 'editor-tab--active editor-tab--income' : ''}}"
+        hover-class="editor-tab--pressed"
+        hover-start-time="0"
+        hover-stay-time="70"
         data-type="income"
         bindtap="onTypeChange"
       >收入</view>
@@ -42,6 +48,9 @@
         wx:for="{{accounts}}"
         wx:key="_id"
         class="editor-grid__item {{selectedAccountId === item._id ? 'editor-grid__item--active' : ''}}"
+        hover-class="editor-grid__item--pressed"
+        hover-start-time="0"
+        hover-stay-time="70"
         data-id="{{item._id}}"
         bindtap="onSelectAccount"
       >
@@ -99,6 +108,9 @@
         wx:for="{{tagSuggestions}}"
         wx:key="*this"
         class="editor-tag-suggest__item"
+        hover-class="editor-tag-suggest__item--pressed"
+        hover-start-time="0"
+        hover-stay-time="70"
         data-tag="{{item}}"
         bindtap="onPickTag"
       >#{{item}}</view>
@@ -110,7 +122,7 @@
           <image src="{{item}}" mode="aspectFill" lazy-load class="editor-images__img" />
           <view class="editor-images__remove" data-index="{{index}}" bindtap="onRemoveImage">✕</view>
         </view>
-        <view wx:if="{{images.length < 3}}" class="editor-images__add" bindtap="onAddImages">＋</view>
+        <view wx:if="{{images.length < 3}}" class="editor-images__add" hover-class="editor-images__add--pressed" hover-start-time="0" hover-stay-time="70" bindtap="onAddImages">＋</view>
       </view>
     </view>
   </glass-card>

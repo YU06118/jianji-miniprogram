@@ -2,6 +2,7 @@ import type { CompatInfo } from './types';
 import { detectCompat } from './utils/compat';
 import { computeNavSafeTop } from './utils/nav';
 import { runMigrationsIfNeeded } from './utils/storage';
+import { applyThemeSurface } from './utils/theme';
 import { initCloudIfNeeded, autoSyncIfDue } from './services/cloud-sync.service';
 import { materializeDueRecurring } from './services/recurring.service';
 
@@ -27,6 +28,7 @@ App<AppOptionWithGlobalData>({
   onLaunch(): void {
     this.globalData.compat = detectCompat();
     this.globalData.navSafeTop = computeNavSafeTop();
+    applyThemeSurface();
     try {
       this.globalData.schemaVersion = runMigrationsIfNeeded();
     } catch (error) {
@@ -42,6 +44,7 @@ App<AppOptionWithGlobalData>({
   },
 
   onShow(): void {
+    applyThemeSurface();
     try {
       materializeDueRecurring();
     } catch (error) {

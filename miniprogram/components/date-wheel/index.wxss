@@ -6,11 +6,12 @@
   bottom: 0;
   z-index: var(--z-sheet);
   opacity: 0;
-  transition: opacity var(--dur-medium) var(--ease-standard);
+  transition: opacity var(--dur-medium) var(--ease-exit);
 }
 
 .date-wheel--show {
   opacity: 1;
+  transition: opacity var(--dur-enter) var(--ease-enter);
 }
 
 .date-wheel__mask {
@@ -30,12 +31,19 @@
   background: var(--color-tab-bg-solid);
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   padding-bottom: env(safe-area-inset-bottom);
-  transform: translateY(100%);
-  transition: transform var(--dur-medium) var(--ease-standard);
+  transform: translateY(100%) scale(0.98);
+  transition:
+    transform var(--dur-medium) var(--ease-exit),
+    opacity var(--dur-medium) var(--ease-exit);
+  opacity: 0;
 }
 
 .date-wheel--show .date-wheel__panel {
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
+  opacity: 1;
+  transition:
+    transform var(--dur-enter) var(--ease-enter),
+    opacity var(--dur-enter) var(--ease-enter);
 }
 
 .date-wheel__bar {
@@ -54,6 +62,14 @@
   color: var(--color-text-2);
   border-radius: var(--radius-pill);
   background: var(--color-glass-fill);
+  transition:
+    transform var(--dur-micro) var(--ease-standard),
+    opacity var(--dur-micro) var(--ease-standard);
+}
+
+.date-wheel__btn--pressed {
+  transform: scale(0.93);
+  opacity: var(--opacity-pressed);
 }
 
 .date-wheel__btn--accent {
@@ -85,12 +101,12 @@
   font-size: var(--fs-title);
   color: var(--color-text-2);
   font-variant-numeric: tabular-nums;
-  transition: color var(--dur-short) var(--ease-standard);
 }
 
 .date-wheel__item--sel {
   color: var(--color-text-1);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
+  transform: scale(1.04);
 }
 
 .date-wheel__pad {

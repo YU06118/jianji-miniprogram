@@ -43,6 +43,19 @@
 .bar-fallback__fill {
   width: 100%;
   background: var(--color-accent);
+  transform-origin: center bottom;
+  animation: fallback-bar-rise-kf var(--dur-long) var(--ease-enter) both;
+}
+
+@keyframes fallback-bar-rise-kf {
+  from {
+    transform: scaleY(0.02);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
 }
 
 .bar-fallback__label {

@@ -36,7 +36,14 @@
   align-items: center;
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-button);
-  transition: background var(--dur-short) var(--ease-standard);
+  transition:
+    transform var(--dur-micro) var(--ease-standard),
+    opacity var(--dur-micro) var(--ease-standard);
+}
+
+.budget-item--pressed {
+  transform: scale(0.98) translateY(1px);
+  opacity: var(--opacity-pressed);
 }
 
 .budget-item--active {

@@ -33,8 +33,8 @@
   transform: translateY(100%);
   opacity: 0;
   transition:
-    transform var(--dur-enter) var(--ease-standard),
-    opacity var(--dur-enter) var(--ease-standard);
+    transform var(--dur-medium) var(--ease-exit),
+    opacity var(--dur-medium) var(--ease-exit);
   pointer-events: auto;
 }
 
@@ -59,15 +59,15 @@
 
 .sheet-root--active .sheet-mask {
   opacity: 1;
-  transition: opacity var(--dur-enter) var(--ease-standard);
+  transition: opacity var(--dur-enter) var(--ease-enter);
 }
 
 .sheet-root--active .sheet-panel {
   transform: translateY(0);
   opacity: 1;
   transition:
-    transform var(--dur-enter) var(--ease-standard),
-    opacity var(--dur-enter) var(--ease-standard);
+    transform var(--dur-enter) var(--ease-enter),
+    opacity var(--dur-enter) var(--ease-enter);
 }
 
 .sheet-handle {

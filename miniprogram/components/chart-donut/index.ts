@@ -1,4 +1,5 @@
 import { DONUT_START, polarToXY, toDonutSegments } from '../../utils/chart-geometry';
+import { getReduceMotion } from '../../utils/motion';
 import { TOKEN_DIVIDER, TOKEN_TEXT_1, TOKEN_TEXT_2 } from '../../utils/tokens';
 import { raf, cancelRaf } from '../../utils/raf';
 
@@ -30,6 +31,7 @@ interface ChartDonutInstance {
 
 const DOT_RADIUS = 2;
 const MAX_QUERY_RETRY = 3;
+const ANIMATION_MS = 520;
 
 Component({
   properties: {
@@ -149,11 +151,18 @@ Component({
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       ctx.scale(dpr, dpr);
-      let progress = 0;
+      const inputs = this.properties.segments as SegmentInput[];
+      if (getReduceMotion()) {
+        this.draw(ctx, width, height, inputs, 1);
+        self._rafId = undefined;
+        return;
+      }
+      const startTime = Date.now();
       const animate = (): void => {
-        this.draw(ctx, width, height, this.properties.segments as SegmentInput[], progress);
+        const progress = Math.min((Date.now() - startTime) / ANIMATION_MS, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        this.draw(ctx, width, height, inputs, eased);
         if (progress < 1) {
-          progress = Math.min(progress + 0.08, 1);
           self._rafId = raf(animate);
         } else {
           self._rafId = undefined;
