@@ -5,6 +5,7 @@ import {
   normalizeHeader,
   normalizeMerchant,
   parseAmountToCents,
+  isLossyNumericTxnId,
   splitCsvLine,
 } from './wechat-import.service';
 import type { BuildPreviewInput, Candidate, CsvRow, PreviewResult } from './wechat-import.service';
@@ -134,10 +135,12 @@ function isSuccessStatus(status: string): boolean {
   return /成功|已收款|已到账|已完成|已存入/.test(status);
 }
 
-export function buildAlipayPreview(input: BuildPreviewInput): PreviewResult {
+export function buildAlipayPreviewFromRows(
+  rows: readonly CsvRow[],
+  input: BuildPreviewInput
+): PreviewResult {
   const fromPaste = input.fromPaste === true;
   try {
-    const rows = splitCsvLine(input.text);
     const located = locateAlipayHeader(rows);
     if (!located) return emptyPreview(ErrorCode.HEADER_UNRECOGNIZED, fromPaste);
     const header = rows[located.index].fields;
@@ -221,7 +224,8 @@ export function buildAlipayPreview(input: BuildPreviewInput): PreviewResult {
       }
 
       const rawTxnId = get(indexes.txnId);
-      const txnId = rawTxnId && rawTxnId !== '/' ? rawTxnId : undefined;
+      const txnId =
+        rawTxnId && rawTxnId !== '/' && !isLossyNumericTxnId(rawTxnId) ? rawTxnId : undefined;
       const party = get(indexes.party);
       const product = get(indexes.product);
       const merchant = normalizeMerchant(party && party !== '/' ? party : product);
@@ -262,4 +266,8 @@ export function buildAlipayPreview(input: BuildPreviewInput): PreviewResult {
   } catch {
     return emptyPreview(ErrorCode.PARSE_ABORTED, fromPaste);
   }
+}
+
+export function buildAlipayPreview(input: BuildPreviewInput): PreviewResult {
+  return buildAlipayPreviewFromRows(splitCsvLine(input.text), input);
 }

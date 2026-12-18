@@ -27,7 +27,7 @@
 
       <glass-card padded>
         <view class="dm-action__title">导入微信 / 支付宝账单</view>
-        <view class="dm-action__risk">选 csv 文件，自动识别账单来源</view>
+        <view class="dm-action__risk">支持 csv / xlsx / xls / pdf，自动识别账单来源</view>
         <glass-button variant="primary" block bind:tapbutton="onImportWechat">选文件</glass-button>
         <textarea
           class="dm-paste"
