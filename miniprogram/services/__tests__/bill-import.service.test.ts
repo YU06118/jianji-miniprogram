@@ -558,8 +558,9 @@ describe('4. CSV 兼容与灵活表头', () => {
 });
 
 describe('5. 本地存储容量保护', () => {
-  it('写入前检查 1MB 上限，超限拒绝且不写库', () => {
+  it('写入前检查 10MB 上限，允许超过 1MB 的账单并拒绝超限写入', () => {
     expect(wouldExceedStorage([{ note: 'ok' }])).toBe(false);
+    expect(wouldExceedStorage([{ note: 'x'.repeat(1024 * 1024 + 1024) }])).toBe(false);
     expect(wouldExceedStorage([{ note: 'x'.repeat(MAX_STORAGE_BYTES) }])).toBe(true);
     const candidate: Candidate = {
       txnId: 'G1',

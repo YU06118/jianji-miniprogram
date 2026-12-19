@@ -236,7 +236,7 @@ export function buildAlipayPreviewFromRows(
         amountCentsOriginal: original,
         amountInCents: writeAmount,
         merchant,
-        categoryId: classify(get(indexes.type), product, merchant),
+        categoryId: classify(get(indexes.type), product, merchant, direction),
         direction,
         rawIndex: row.index,
       });

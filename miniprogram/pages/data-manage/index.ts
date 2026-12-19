@@ -42,6 +42,8 @@ type ImportedRecord = BillRecord & {
   originalCents?: number;
 };
 
+type PreviewSummary = Omit<PreviewResult, 'rows'>;
+
 interface ImportBases {
   existingTxnIds: Set<string>;
   existingBuckets: Map<string, number>;
@@ -108,7 +110,7 @@ Page({
     coverAccountCount: 0,
 
     mergeShow: false,
-    preview: null as PreviewResult | null,
+    preview: null as PreviewSummary | null,
     previewTitle: '微信账单',
     expanded: false,
     pasteText: '',
@@ -193,6 +195,7 @@ Page({
   },
 
   pendingCoverImport: null as ImportValidateResult | null,
+  pendingPreviewRows: [] as readonly Candidate[],
 
   onCoverCancel(): void {
     this.pendingCoverImport = null;
@@ -284,6 +287,7 @@ Page({
   },
 
   showPreviewOutcome(outcome: BillPreviewOutcome, fromPaste: boolean): void {
+    this.pendingPreviewRows = [];
     if (!outcome.ok || !outcome.preview) {
       const code = outcome.code ?? ErrorCode.HEADER_UNRECOGNIZED;
       if (fromPaste && code === ErrorCode.HEADER_UNRECOGNIZED) {
@@ -298,9 +302,11 @@ Page({
       showErrorToast(resolveEmptyPreviewMessage(preview));
       return;
     }
+    const { rows, ...summary } = preview;
+    this.pendingPreviewRows = rows;
     this.setData({
       mergeShow: true,
-      preview,
+      preview: summary,
       previewTitle: preview.monthRange
         ? `${outcome.sourceLabel} ${preview.monthRange}`
         : outcome.sourceLabel,
@@ -313,6 +319,7 @@ Page({
   },
 
   onMergeCancel(): void {
+    this.pendingPreviewRows = [];
     this.setData({ mergeShow: false, preview: null });
   },
 
@@ -341,7 +348,7 @@ Page({
         originalCents: candidate.amountCentsOriginal,
         ...(candidate.txnId ? { wechatTxnId: candidate.txnId } : {}),
       });
-      const candidates = preview.rows as readonly Candidate[];
+      const candidates = this.pendingPreviewRows;
       const result = applyWechatImport({
         currentRecords: current,
         rows: candidates,
@@ -356,6 +363,7 @@ Page({
         return;
       }
       showSuccessToast(`导入 ${result.actualAdded} 笔`);
+      this.pendingPreviewRows = [];
       this.setData({ mergeShow: false, preview: null });
       this.refreshCounts();
     } catch (error) {

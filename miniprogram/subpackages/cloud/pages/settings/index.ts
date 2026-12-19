@@ -84,12 +84,17 @@ Page({
     }
     if (this.data.syncing) return;
     this.setData({ syncing: true });
-    const outcome = await syncOnce();
-    this.setData({ syncing: false });
-    this.refresh();
-    if (!outcome.ok) showErrorToast('同步失败，原因见下方');
-    else if (outcome.partial) showErrorToast(outcome.message);
-    else showSuccessToast('同步完成');
+    try {
+      const outcome = await syncOnce();
+      if (!outcome.ok) showErrorToast('同步失败，原因见下方');
+      else if (outcome.partial) showErrorToast(outcome.message);
+      else showSuccessToast('同步完成');
+    } catch {
+      showErrorToast('同步失败，请稍后重试');
+    } finally {
+      this.setData({ syncing: false });
+      this.refresh();
+    }
   },
 
   goToPrivacy(): void {

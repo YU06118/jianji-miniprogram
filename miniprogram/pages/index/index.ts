@@ -4,7 +4,7 @@ import { queryRecords, groupByDay, deleteRecord, PAGE_SIZE } from '../../service
 import { ensurePresetAccounts, listAccounts } from '../../services/category.service';
 import { budgetsOfMonth, computeProgress, dailyAllowance } from '../../services/budget.service';
 import { materializeDueRecurring } from '../../services/recurring.service';
-import { monthOf, shiftMonth, todayISO8 } from '../../utils/date';
+import { isValidMonth, monthOf, shiftMonth, todayISO8 } from '../../utils/date';
 import { getThemeBootstrap } from '../../utils/nav';
 import { getReduceMotion, motionDuration } from '../../utils/motion';
 import { triggerHaptic } from '../../utils/haptics';
@@ -222,6 +222,12 @@ Page({
 
   onNextMonth(): void {
     this.setData({ currentMonth: shiftMonth(this.data.currentMonth, 1) }, () => this.refresh(true));
+  },
+
+  onMonthPick(event: { detail: { value: string } }): void {
+    const month = String(event.detail.value ?? '').slice(0, 7);
+    if (!isValidMonth(month) || month === this.data.currentMonth) return;
+    this.setData({ currentMonth: month }, () => this.refresh(true));
   },
 
   onPullDownRefresh(): void {

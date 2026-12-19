@@ -1,6 +1,7 @@
 import {
   saveRecords,
   readAllRecords,
+  readAllBudgets,
   readAllRecurring,
   saveBudgets,
   saveRecurring,
@@ -9,6 +10,7 @@ import {
 import type { StorageAdapter } from '../../utils/storage';
 import type { Account, BillRecord, Budget, RecurringRule } from '../../types';
 import {
+  applyRemotePayload,
   autoSyncIfDue,
   getSyncStatus,
   initCloudIfNeeded,
@@ -375,8 +377,8 @@ describe('syncOnce — 正常与部分成功', () => {
 });
 
 describe('syncOnce — 存储配额（P2-20）', () => {
-  it('写回超过单 key 1MB 时显式报错，不伪装成同步成功', async () => {
-    const huge = makeRecord('r1', 300, 'x'.repeat(1100000));
+  it('写回超过 10MB 时显式报错，不伪装成同步成功', async () => {
+    const huge = makeRecord('r1', 300, 'x'.repeat(10 * 1024 * 1024 + 10000));
     const callFunction = queue(
       okProbe(),
       okSync({ records: [{ ...huge, _openid: 'o1' } as BillRecord] })
@@ -386,10 +388,86 @@ describe('syncOnce — 存储配额（P2-20）', () => {
     const outcome = await syncOnce();
     expect(outcome.ok).toBe(false);
     expect(outcome.message).toContain('storage_limit');
-    expect(outcome.message).toContain('1MB');
+    expect(outcome.message).toContain('10MB');
     expect(getSyncStatus().lastError).toContain('storage_limit');
     expect(readAllRecords()).toHaveLength(0);
     expect(getSyncStatus().lastSyncAt).toBe(0);
+  });
+
+  it('1MB 到 10MB 之间的账本可写回并读回', async () => {
+    const note = 'x'.repeat(1024 * 1024 + 20000);
+    const remote = { ...makeRecord('r1', 300, note), _openid: 'o1' } as BillRecord;
+    setCloud(queue(okProbe(), okSync({ records: [remote] })));
+
+    const outcome = await syncOnce();
+    expect(outcome.ok).toBe(true);
+    const stored = readAllRecords();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].note.length).toBe(note.length);
+  });
+
+  it('写回中途失败且单项恢复再抛错时，其余字段仍逐项回滚', () => {
+    const data = new Map<string, string>();
+    let failBudgets = false;
+    let failRecordsRollback = false;
+    const adapter: StorageAdapter = {
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, value) => {
+        if (key === 'jj:budgets' && failBudgets) {
+          failBudgets = false;
+          throw new Error('budgets write failed');
+        }
+        if (key === 'jj:records' && !failBudgets && failRecordsRollback) {
+          failRecordsRollback = false;
+          throw new Error('records rollback failed');
+        }
+        data.set(key, value);
+      },
+      removeItem: (key) => data.delete(key),
+    };
+    setStorageAdapter(adapter);
+    saveRecords([makeRecord('local-r', 200, 'local')]);
+    saveBudgets([makeBudget('local-b', 200, false)]);
+    failBudgets = true;
+    failRecordsRollback = true;
+
+    expect(() =>
+      applyRemotePayload({
+        accounts: [],
+        records: [makeRecord('remote-r', 300, 'remote')],
+        budgets: [makeBudget('remote-b', 300, false)],
+        recurring: [],
+      })
+    ).toThrow(/写回本地存储失败/);
+    expect(readAllBudgets().map((b) => b._id)).toEqual(['local-b']);
+    expect(readAllRecurring()).toEqual([]);
+    expect(
+      readAllRecords()
+        .map((r) => r._id)
+        .sort()
+    ).toEqual(['local-r', 'remote-r']);
+  });
+
+  it('回写成功但同步状态设置写入失败时仍返回成功，不让同步 Promise 拒绝', async () => {
+    const data = new Map<string, string>();
+    let failSettings = false;
+    const adapter: StorageAdapter = {
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, value) => {
+        if (key === 'jj:settings' && failSettings) throw new Error('settings quota full');
+        data.set(key, value);
+      },
+      removeItem: (key) => data.delete(key),
+    };
+    setStorageAdapter(adapter);
+    setSyncEnabled(true);
+    failSettings = true;
+    const remote = { ...makeRecord('r2', 300, 'cloud'), _openid: 'o1' } as BillRecord;
+    setCloud(queue(okProbe(), okSync({ records: [remote] })));
+
+    const outcome = await syncOnce();
+    expect(outcome.ok).toBe(true);
+    expect(readAllRecords().map((r) => r._id)).toEqual(['r2']);
   });
 });
 

@@ -14,7 +14,7 @@ Page({
     compat: null,
     navSafeTop: 0,
     pageEnterSeq: 0,
-    version: '1.0.0',
+    version: '1.4.0',
   } as AboutData,
 
   onLoad(): void {

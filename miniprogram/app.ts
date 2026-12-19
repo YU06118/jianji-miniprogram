@@ -5,6 +5,7 @@ import { runMigrationsIfNeeded } from './utils/storage';
 import { applyThemeSurface } from './utils/theme';
 import { initCloudIfNeeded, autoSyncIfDue } from './services/cloud-sync.service';
 import { materializeDueRecurring } from './services/recurring.service';
+import { reclassifyImportedRecordsOnce } from './services/import-category.service';
 
 export interface AppGlobalData {
   compat: CompatInfo | null;
@@ -33,6 +34,11 @@ App<AppOptionWithGlobalData>({
       this.globalData.schemaVersion = runMigrationsIfNeeded();
     } catch (error) {
       console.error('[JJ] migration failed on launch', error);
+    }
+    try {
+      reclassifyImportedRecordsOnce();
+    } catch (error) {
+      console.error('[JJ] import category reclassify failed on launch', error);
     }
     // 已开启同步的老用户冷启动后必须能直接点「立即同步」
     initCloudIfNeeded();

@@ -12,11 +12,12 @@ import { parseXls } from './xls-parser';
 import { parseXlsxSheets } from './xlsx-parser';
 import type { CsvRow } from './wechat-import.service';
 import type { SpreadsheetWorkbook } from './spreadsheet.types';
+import { MAX_RECORDS_BYTES } from '../utils/storage';
 import { decodeGbkBytes } from '../utils/gbk';
 import { decodeUtf8, utf8ByteLength } from '../utils/utf8';
 
 export const MAX_BILL_FILE_BYTES = 8 * 1024 * 1024;
-export const MAX_STORAGE_BYTES = 1024 * 1024;
+export const MAX_STORAGE_BYTES = MAX_RECORDS_BYTES;
 
 export interface BillPreviewContext {
   existingTxnIds: ReadonlySet<string>;

@@ -14,7 +14,7 @@ import { listAccounts, ensurePresetAccounts } from '../../services/category.serv
 import { computeProgress, budgetsOfMonth } from '../../services/budget.service';
 import type { BudgetProgress } from '../../services/budget.service';
 import { readAllRecords } from '../../utils/storage';
-import { monthOf, shiftMonth, todayISO8 } from '../../utils/date';
+import { isValidMonth, monthOf, shiftMonth, todayISO8 } from '../../utils/date';
 import { getThemeBootstrap } from '../../utils/nav';
 import { playTabEnter } from '../../utils/page-transition';
 import { formatYuan, ratioOf } from '../../utils/money';
@@ -286,6 +286,12 @@ Page({
 
   onPrevMonth(): void {
     this.setData({ currentMonth: shiftMonth(this.data.currentMonth, -1) }, () => this.refresh());
+  },
+
+  onMonthPick(event: { detail: { value: string } }): void {
+    const month = String(event.detail.value ?? '').slice(0, 7);
+    if (!isValidMonth(month) || month === this.data.currentMonth) return;
+    this.setData({ currentMonth: month }, () => this.refresh());
   },
 
   onNextMonth(): void {
