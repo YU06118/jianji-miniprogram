@@ -28,7 +28,12 @@ import {
   resolveEmptyPreviewMessage,
   wouldExceedStorage,
 } from '../../services/bill-import.service';
-import type { BillPreviewOutcome } from '../../services/bill-import.service';
+import type { BillPreviewOutcome, BillPreviewContext } from '../../services/bill-import.service';
+import { EXCEL_COLUMN_MAPPINGS_KEY } from '../../services/generic-import.service';
+import type {
+  GenericColumnMapping,
+  GenericMappingCandidate,
+} from '../../services/generic-import.service';
 import { readAllRecords, readAllAccounts, loadBudgets, saveRecords } from '../../utils/storage';
 import { createId } from '../../utils/id';
 import { getThemeBootstrap } from '../../utils/nav';
@@ -43,6 +48,13 @@ type ImportedRecord = BillRecord & {
 };
 
 type PreviewSummary = Omit<PreviewResult, 'rows'>;
+
+interface MapRow {
+  field: 'date' | 'amount' | 'direction' | 'merchant' | 'category' | 'txnId';
+  label: string;
+  options: string[];
+  value: number;
+}
 
 interface ImportBases {
   existingTxnIds: Set<string>;
@@ -65,6 +77,38 @@ function buildDedupeBases(records: readonly BillRecord[]): ImportBases {
     buckets.set(key, (buckets.get(key) ?? 0) + 1);
   }
   return { existingTxnIds: txnIds, existingBuckets: buckets };
+}
+
+const MAPPING_FIELDS = [
+  'date',
+  'amount',
+  'direction',
+  'merchant',
+  'category',
+  'note',
+  'product',
+  'type',
+  'txnId',
+] as const;
+
+function isValidMapping(value: unknown): value is GenericColumnMapping {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return MAPPING_FIELDS.every((field) => typeof record[field] === 'number');
+}
+
+function readSavedMappings(): Record<string, GenericColumnMapping> {
+  try {
+    const raw = wx.getStorageSync(EXCEL_COLUMN_MAPPINGS_KEY);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const saved: Record<string, GenericColumnMapping> = {};
+    for (const [signature, value] of Object.entries(raw as Record<string, unknown>)) {
+      if (isValidMapping(value)) saved[signature] = value;
+    }
+    return saved;
+  } catch {
+    return {};
+  }
 }
 
 function readFileBytes(filePath: string): Promise<Uint8Array> {
@@ -115,6 +159,9 @@ Page({
     expanded: false,
     pasteText: '',
     importing: false,
+
+    mapShow: false,
+    mapRows: [] as MapRow[],
   },
 
   onLoad(): void {
@@ -196,6 +243,8 @@ Page({
 
   pendingCoverImport: null as ImportValidateResult | null,
   pendingPreviewRows: [] as readonly Candidate[],
+  pendingBill: null as { fileName: string; bytes: Uint8Array; ctx: BillPreviewContext } | null,
+  pendingCandidate: null as GenericMappingCandidate | null,
 
   onCoverCancel(): void {
     this.pendingCoverImport = null;
@@ -239,13 +288,15 @@ Page({
         showErrorToast(FAILURE_COPY[ErrorCode.FILE_TOO_LARGE]);
         return;
       }
-      const bases = buildDedupeBases(readAllRecords());
       const ext = getBillFileExtension(picked.name);
       if (ext === 'csv') {
+        const bases = buildDedupeBases(readAllRecords());
         const text = decodeCsvBytes(bytes);
         this.showPreviewOutcome(previewCsvText(text, bases, false), false);
       } else {
-        this.showPreviewOutcome(previewBillBytes(picked.name, bytes, bases), false);
+        const ctx = this.buildPreviewContext();
+        this.pendingBill = { fileName: picked.name, bytes, ctx };
+        this.showPreviewOutcome(previewBillBytes(picked.name, bytes, ctx), false);
       }
     } catch (error) {
       const message = error instanceof Error && error.message ? error.message : '';
@@ -289,6 +340,10 @@ Page({
   showPreviewOutcome(outcome: BillPreviewOutcome, fromPaste: boolean): void {
     this.pendingPreviewRows = [];
     if (!outcome.ok || !outcome.preview) {
+      if (!fromPaste && outcome.mapping) {
+        this.openMappingPanel(outcome.mapping);
+        return;
+      }
       const code = outcome.code ?? ErrorCode.HEADER_UNRECOGNIZED;
       if (fromPaste && code === ErrorCode.HEADER_UNRECOGNIZED) {
         showErrorToast(FAILURE_COPY[ErrorCode.CONTENT_INCOMPLETE]);
@@ -321,6 +376,108 @@ Page({
   onMergeCancel(): void {
     this.pendingPreviewRows = [];
     this.setData({ mergeShow: false, preview: null });
+  },
+
+  buildPreviewContext(): BillPreviewContext {
+    const bases = buildDedupeBases(readAllRecords());
+    const categories = readAllAccounts()
+      .filter((account) => !account.isDeleted)
+      .map((account) => ({ id: account._id, name: account.name }));
+    return {
+      existingTxnIds: bases.existingTxnIds,
+      existingBuckets: bases.existingBuckets,
+      categories,
+      savedMappings: readSavedMappings(),
+    };
+  },
+
+  openMappingPanel(candidate: GenericMappingCandidate): void {
+    const options = ['不指定', ...candidate.headers];
+    const rows: MapRow[] = (
+      [
+        ['date', '日期列'],
+        ['amount', '金额列'],
+        ['direction', '收支列'],
+        ['merchant', '商户列'],
+        ['category', '分类列'],
+        ['txnId', '单号列'],
+      ] as Array<[MapRow['field'], string]>
+    ).map(([field, label]) => ({
+      field,
+      label,
+      options,
+      value: candidate.suggestion[field] + 1,
+    }));
+    this.pendingCandidate = candidate;
+    this.setData({ mapShow: true, mapRows: rows });
+  },
+
+  onMapPickChange(event: {
+    currentTarget: { dataset: { field: string } };
+    detail: { value: number };
+  }): void {
+    const field = event.currentTarget.dataset.field as MapRow['field'];
+    const value = Number(event.detail.value);
+    const rows = this.data.mapRows.map((row) => (row.field === field ? { ...row, value } : row));
+    this.setData({ mapRows: rows });
+  },
+
+  onMapConfirm(): void {
+    const pending = this.pendingBill;
+    const candidate = this.pendingCandidate;
+    if (!pending || !candidate) return;
+    const at = (field: MapRow['field']): number => {
+      const row = this.data.mapRows.find((item) => item.field === field);
+      const selected = row ? row.value : 0;
+      return selected === 0 ? -1 : selected - 1;
+    };
+    const date = at('date');
+    const amount = at('amount');
+    if (date < 0 || amount < 0 || date === amount) {
+      showErrorToast('日期列和金额列需选择且不能重复');
+      return;
+    }
+    const mapping: GenericColumnMapping = {
+      ...candidate.suggestion,
+      date,
+      amount,
+      direction: at('direction'),
+      merchant: at('merchant'),
+      category: at('category'),
+      txnId: at('txnId'),
+    };
+    const outcome = previewBillBytes(pending.fileName, pending.bytes, pending.ctx, {
+      headerIndex: candidate.headerIndex,
+      signature: candidate.signature,
+      mapping,
+    });
+    if (outcome.ok && outcome.preview) {
+      if (outcome.preview.added > 0) {
+        this.saveMapping(candidate.signature, mapping);
+        this.pendingCandidate = null;
+        this.setData({ mapShow: false });
+        this.showPreviewOutcome(outcome, false);
+      } else {
+        showErrorToast(resolveEmptyPreviewMessage(outcome.preview));
+      }
+      return;
+    }
+    showErrorToast(FAILURE_COPY[outcome.code ?? ErrorCode.HEADER_UNRECOGNIZED]);
+  },
+
+  onMapCancel(): void {
+    this.pendingBill = null;
+    this.pendingCandidate = null;
+    this.setData({ mapShow: false, mapRows: [] });
+  },
+
+  saveMapping(signature: string, mapping: GenericColumnMapping): void {
+    try {
+      const existing = readSavedMappings();
+      wx.setStorageSync(EXCEL_COLUMN_MAPPINGS_KEY, { ...existing, [signature]: mapping });
+    } catch {
+      // 存储失败不阻塞导入
+    }
   },
 
   onMergeConfirm(): void {

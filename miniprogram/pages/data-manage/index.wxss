@@ -140,3 +140,36 @@
   gap: var(--sp-2);
   margin-top: var(--sp-4);
 }
+
+.dm-map {
+  padding: 0 var(--sp-1) var(--sp-2);
+}
+
+.dm-map__hint {
+  font-size: var(--fs-caption);
+  color: var(--color-text-3);
+  margin-bottom: var(--sp-3);
+}
+
+.dm-map__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.dm-map__label {
+  font-size: var(--fs-body);
+  color: var(--color-text-2);
+}
+
+.dm-map__picker {
+  flex: 1;
+}
+
+.dm-map__value {
+  text-align: right;
+  font-size: var(--fs-body);
+  color: var(--color-text-1);
+}

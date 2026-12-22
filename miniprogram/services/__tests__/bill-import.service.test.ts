@@ -1,5 +1,10 @@
+// @ts-expect-error node 测试环境提供 fs 模块
+import * as fs from 'fs';
+// @ts-expect-error node 测试环境提供 path 模块
+import * as path from 'path';
 import {
   ErrorCode,
+  FAILURE_COPY,
   WECHAT_HEADER_TOKENS,
   applyWechatImport,
   buildPreview,
@@ -15,6 +20,12 @@ import {
   resolveEmptyPreviewMessage,
   wouldExceedStorage,
 } from '../bill-import.service';
+import {
+  genericHeaderSignature,
+  normalizeGenericDate,
+  parseGenericAmount,
+  resolveGenericDirection,
+} from '../generic-import.service';
 import { XLS_FIXTURE_BASE64 } from './xls-fixture';
 
 function emptyCtx(): {
@@ -808,5 +819,214 @@ describe('6. 交叉核验回归修复', () => {
       if (descriptor) Object.defineProperty(globalThis, 'TextDecoder', descriptor);
       else delete (globalThis as { TextDecoder?: unknown }).TextDecoder;
     }
+  });
+});
+
+describe('7. 通用 Excel 表格导入', () => {
+  it('日期归一化为 YYYY-MM-DD，非法日期返回 null', () => {
+    expect(normalizeGenericDate('2026/10/5')).toBe('2026-10-05');
+    expect(normalizeGenericDate('2026年10月5日')).toBe('2026-10-05');
+    expect(normalizeGenericDate('2026.1.2 08:30')).toBe('2026-01-02');
+    expect(normalizeGenericDate('20261005')).toBe('2026-10-05');
+    expect(normalizeGenericDate('2026-10-05 12:00:00')).toBe('2026-10-05');
+    expect(normalizeGenericDate('2026-02-30')).toBeNull();
+    expect(normalizeGenericDate('2026-13-01')).toBeNull();
+    expect(normalizeGenericDate('abc')).toBeNull();
+    expect(normalizeGenericDate('')).toBeNull();
+  });
+
+  it('金额解析出分与正负号，非法金额返回 null', () => {
+    expect(parseGenericAmount('¥1,234.50')).toEqual({ cents: 123450, negative: false });
+    expect(parseGenericAmount('-12.34')).toEqual({ cents: 1234, negative: true });
+    expect(parseGenericAmount('(12.34)')).toEqual({ cents: 1234, negative: true });
+    expect(parseGenericAmount('12.345')).toBeNull();
+    expect(parseGenericAmount('abc')).toBeNull();
+    expect(parseGenericAmount('0')).toEqual({ cents: 0, negative: false });
+  });
+
+  it('收支方向按文字判定，留空按金额符号', () => {
+    expect(resolveGenericDirection('收入', false)).toBe('income');
+    expect(resolveGenericDirection('支出', true)).toBe('expense');
+    expect(resolveGenericDirection('/', false)).toBe('neutral');
+    expect(resolveGenericDirection('不计收支', false)).toBe('neutral');
+    expect(resolveGenericDirection('', true)).toBe('expense');
+    expect(resolveGenericDirection('', false)).toBe('income');
+    expect(resolveGenericDirection('转入', false)).toBe('income');
+    expect(resolveGenericDirection('乱写', false)).toBeNull();
+  });
+
+  it('别名表头 xlsx 按分类名精确匹配并生成预览', () => {
+    const xlsx = buildXlsx([
+      ['日期', '类别', '金额', '收支', '商户', '备注'],
+      ['2026/10/5', '餐饮', '12.34', '支出', '示例餐厅', '午饭'],
+      ['2026年10月6日 09:00:00', '工资', '5000.00', '收入', '示例公司', '10月工资'],
+    ]);
+    const ctx = {
+      existingTxnIds: new Set<string>(),
+      existingBuckets: new Map<string, number>(),
+      categories: [
+        { id: 'cat-food', name: '餐饮' },
+        { id: 'cat-salary', name: '工资' },
+      ],
+    };
+    const outcome = previewBillBytes('通用表格.xlsx', xlsx, ctx);
+    expect(outcome.ok).toBe(true);
+    expect(outcome.sourceLabel).toBe('Excel 表格');
+    const preview = outcome.preview;
+    expect(preview).toBeDefined();
+    if (!preview) return;
+    expect(preview.added).toBe(2);
+    expect(preview.monthRange).toBe('2026-10-05 → 2026-10-06');
+    expect(preview.rows[0]).toMatchObject({
+      date: '2026-10-05',
+      amountInCents: 1234,
+      merchant: '示例餐厅',
+      categoryId: 'cat-food',
+      direction: 'expense',
+    });
+    expect(preview.rows[1]).toMatchObject({
+      date: '2026-10-06',
+      amountInCents: 500000,
+      merchant: '示例公司',
+      categoryId: 'cat-salary',
+      direction: 'income',
+    });
+  });
+
+  it('无收支列时按金额正负判方向，坏行计入 errorRows', () => {
+    const xlsx = buildXlsx([
+      ['日期', '金额', '商户'],
+      ['2026-10-05', '88.00', '兼职'],
+      ['2026-10-06', '-20.00', '买书'],
+      ['2026-02-30', '10.00', '坏日期'],
+      ['2026-10-07', '12.345', '坏金额'],
+    ]);
+    const outcome = previewBillBytes('无收支列.xlsx', xlsx, emptyCtx());
+    expect(outcome.ok).toBe(true);
+    expect(outcome.sourceLabel).toBe('Excel 表格');
+    const preview = outcome.preview;
+    expect(preview?.added).toBe(2);
+    expect(preview?.errorRows).toBe(2);
+    expect(preview?.rows[0]).toMatchObject({
+      amountInCents: 8800,
+      merchant: '兼职',
+      direction: 'income',
+    });
+    expect(preview?.rows[1]).toMatchObject({
+      amountInCents: 2000,
+      merchant: '买书',
+      direction: 'expense',
+    });
+  });
+
+  it('无法自动识别时返回列映射候选，手动映射后重新预览成功', () => {
+    const xlsx = buildXlsx([
+      ['发生日', '钱数', '商家'],
+      ['2026-10-05', '30.00', '便利店'],
+      ['2026-10-06', '15.00', '水果店'],
+    ]);
+    const ctx = {
+      existingTxnIds: new Set<string>(),
+      existingBuckets: new Map<string, number>(),
+    };
+    const first = previewBillBytes('不认识表头.xlsx', xlsx, ctx);
+    expect(first.ok).toBe(false);
+    expect(first.code).toBe(ErrorCode.HEADER_UNRECOGNIZED);
+    expect(first.mapping).toBeDefined();
+    const candidate = first.mapping;
+    if (!candidate) return;
+    expect(candidate.headers).toEqual(['发生日', '钱数', '商家']);
+    expect(candidate.headerIndex).toBe(0);
+
+    const override = {
+      headerIndex: candidate.headerIndex,
+      signature: candidate.signature,
+      mapping: { ...candidate.suggestion, date: 0, amount: 1, merchant: 2 },
+    };
+    const second = previewBillBytes('不认识表头.xlsx', xlsx, ctx, override);
+    expect(second.ok).toBe(true);
+    expect(second.sourceLabel).toBe('Excel 表格');
+    expect(second.preview?.added).toBe(2);
+  });
+
+  it('已保存列映射按表头签名复用，空保存不阻断后续流程', () => {
+    const xlsx = buildXlsx([
+      ['日期', '金额', '商户'],
+      ['2026-10-05', '20.00', '文具店'],
+      ['2026-10-06', '-5.00', '饮料'],
+    ]);
+    const signature = genericHeaderSignature(['日期', '金额', '商户']);
+    const savedMapping = {
+      date: 0,
+      amount: 1,
+      direction: -1,
+      merchant: 2,
+      category: -1,
+      note: -1,
+      product: -1,
+      type: -1,
+      txnId: -1,
+    };
+
+    const hit = previewBillBytes('已保存映射.xlsx', xlsx, {
+      existingTxnIds: new Set<string>(),
+      existingBuckets: new Map<string, number>(),
+      savedMappings: { [signature]: savedMapping },
+    });
+    expect(hit.ok).toBe(true);
+    expect(hit.sourceLabel).toBe('Excel 表格');
+    expect(hit.preview?.added).toBe(2);
+
+    const miss = previewBillBytes('已保存映射.xlsx', xlsx, {
+      existingTxnIds: new Set<string>(),
+      existingBuckets: new Map<string, number>(),
+      savedMappings: {},
+    });
+    expect(miss.ok).toBe(true);
+    expect(miss.preview?.added).toBe(2);
+  });
+
+  it('带单号表格二次导入按单号跳过，单列文字返回无法识别且无映射', () => {
+    const xlsx = buildXlsx([
+      ['日期', '金额', '商户', '订单号'],
+      ['2026-10-05', '12.34', '食堂', 'TXN001'],
+      ['2026-10-06', '8.00', '便利店', 'TXN002'],
+    ]);
+    const first = previewBillBytes('带单号.xlsx', xlsx, emptyCtx());
+    expect(first.ok).toBe(true);
+    expect(first.preview?.added).toBe(2);
+    const txnIds = (first.preview?.rows ?? []).map((row) => row.txnId ?? '');
+    expect(txnIds).toEqual(['TXN001', 'TXN002']);
+
+    const second = previewBillBytes('带单号.xlsx', xlsx, {
+      existingTxnIds: new Set(txnIds),
+      existingBuckets: new Map<string, number>(),
+    });
+    expect(second.ok).toBe(true);
+    expect(second.preview?.added).toBe(0);
+    expect(second.preview?.skippedByTxnId).toBe(2);
+
+    const single = buildXlsx([['说明文字']]);
+    const singleOutcome = previewBillBytes('单列文字.xlsx', single, emptyCtx());
+    expect(singleOutcome.ok).toBe(false);
+    expect(singleOutcome.code).toBe(ErrorCode.HEADER_UNRECOGNIZED);
+    expect(singleOutcome.mapping).toBeUndefined();
+  });
+
+  it('模板文件可直接导入为微信账单', () => {
+    // @ts-expect-error node 测试环境提供 __dirname
+    const dirname = __dirname;
+    const templatePath = path.resolve(dirname, '../../../小程序计划书/简记-账单导入模板.xlsx');
+    const bytes = fs.readFileSync(templatePath);
+    // 模板走微信标准层，monthRange 只取表头前说明行，模板无说明行所以不带区间
+    const outcome = previewBillBytes('简记-账单导入模板.xlsx', bytes, emptyCtx());
+    expect(outcome.ok).toBe(true);
+    expect(outcome.sourceLabel).toBe('微信账单');
+    expect(outcome.preview?.added).toBe(2);
+    expect(outcome.preview?.monthRange).toBeUndefined();
+  });
+
+  it('表头无法识别的错误文案正确', () => {
+    expect(FAILURE_COPY[ErrorCode.HEADER_UNRECOGNIZED]).toBe('表头无法识别，检查文件');
   });
 });

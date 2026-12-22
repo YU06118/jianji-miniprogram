@@ -30,7 +30,7 @@ export const FAILURE_COPY: Readonly<Record<ErrorCode, string>> = {
   UNSUPPORTED_ZIP: '不支持压缩包，请先解压',
   UNSUPPORTED_FILE_TYPE: '不支持该文件类型',
   ENCODING_UNSUPPORTED: '文件编码不支持',
-  HEADER_UNRECOGNIZED: '不像微信或支付宝账单，检查文件',
+  HEADER_UNRECOGNIZED: '表头无法识别，检查文件',
   CONTENT_INCOMPLETE: '内容不完整，请重新复制',
   NO_IMPORTABLE_ROW: '这批都已记过',
   NO_VALID_ROW: '有无法识别的交易行',

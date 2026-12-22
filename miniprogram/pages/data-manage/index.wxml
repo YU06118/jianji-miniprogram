@@ -26,8 +26,8 @@
       </glass-card>
 
       <glass-card padded>
-        <view class="dm-action__title">导入微信 / 支付宝账单</view>
-        <view class="dm-action__risk">支持 csv / xlsx / xls / pdf，自动识别账单来源</view>
+        <view class="dm-action__title">导入账单 / 表格</view>
+        <view class="dm-action__risk">支持 csv / xlsx / xls / pdf，自动识别表头</view>
         <glass-button variant="primary" block bind:tapbutton="onImportWechat">选文件</glass-button>
         <textarea
           class="dm-paste"
@@ -95,6 +95,28 @@
       <view class="dm-sheet__actions">
         <glass-button variant="secondary" block bind:tapbutton="onMergeCancel">取消</glass-button>
         <glass-button variant="primary" block disabled="{{importing}}" bind:tapbutton="onMergeConfirm">导入 {{preview.added}} 笔</glass-button>
+      </view>
+    </view>
+  </glass-sheet>
+
+  <glass-sheet show="{{mapShow}}" title="选择列对应" mode="merge" bind:close="onMapCancel">
+    <view class="dm-map">
+      <view class="dm-map__hint">日期列和金额列必选，其余可留空</view>
+      <view class="dm-map__row" wx:for="{{mapRows}}" wx:key="field">
+        <text class="dm-map__label">{{item.label}}</text>
+        <picker
+          class="dm-map__picker"
+          range="{{item.options}}"
+          value="{{item.value}}"
+          data-field="{{item.field}}"
+          bindchange="onMapPickChange"
+        >
+          <view class="dm-map__value">{{item.options[item.value]}} ›</view>
+        </picker>
+      </view>
+      <view class="dm-sheet__actions">
+        <glass-button variant="secondary" block bind:tapbutton="onMapCancel">取消</glass-button>
+        <glass-button variant="primary" block bind:tapbutton="onMapConfirm">查看预览</glass-button>
       </view>
     </view>
   </glass-sheet>

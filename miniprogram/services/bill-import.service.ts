@@ -7,6 +7,21 @@ import {
   buildWechatPreviewFromTable,
 } from './wechat-import.service';
 import { buildAlipayPreview, buildAlipayPreviewFromRows } from './alipay-import.service';
+import {
+  buildGenericPreviewAt,
+  buildGenericPreviewFromRows,
+  buildMappingCandidate,
+  findSavedMappingMatch,
+  genericHeaderSignature,
+  GENERIC_SOURCE_LABEL,
+  locateGenericHeader,
+} from './generic-import.service';
+import type {
+  GenericCategoryOption,
+  GenericColumnMapping,
+  GenericMappingCandidate,
+  GenericPreviewOptions,
+} from './generic-import.service';
 import { parseWechatPdf } from './pdf-import.service';
 import { parseXls } from './xls-parser';
 import { parseXlsxSheets } from './xlsx-parser';
@@ -22,6 +37,14 @@ export const MAX_STORAGE_BYTES = MAX_RECORDS_BYTES;
 export interface BillPreviewContext {
   existingTxnIds: ReadonlySet<string>;
   existingBuckets: ReadonlyMap<string, number>;
+  categories?: readonly GenericCategoryOption[];
+  savedMappings?: Readonly<Record<string, GenericColumnMapping>>;
+}
+
+export interface GenericMappingOverride {
+  headerIndex: number;
+  signature: string;
+  mapping: GenericColumnMapping;
 }
 
 export interface BillPreviewOutcome {
@@ -29,6 +52,7 @@ export interface BillPreviewOutcome {
   code?: ErrorCodeType;
   preview?: PreviewResult;
   sourceLabel: string;
+  mapping?: GenericMappingCandidate;
 }
 
 export function getBillFileExtension(fileName: string): string {
@@ -98,6 +122,12 @@ function fail(code: ErrorCodeType, sourceLabel: string): BillPreviewOutcome {
   return { ok: false, code, sourceLabel };
 }
 
+function trimTrailingEmpty(headers: readonly string[]): string[] {
+  let last = headers.length - 1;
+  while (last >= 0 && headers[last].trim() === '') last -= 1;
+  return headers.slice(0, last + 1);
+}
+
 export function previewCsvText(
   text: string,
   ctx: BillPreviewContext,
@@ -126,7 +156,8 @@ export function previewCsvText(
 function previewSpreadsheetRows(
   rawRows: string[][],
   ctx: BillPreviewContext,
-  extension: string
+  extension: string,
+  override?: GenericMappingOverride
 ): BillPreviewOutcome {
   const rows: CsvRow[] = rawRows.map((fields, index) => ({ fields, index }));
   const input = {
@@ -134,6 +165,7 @@ function previewSpreadsheetRows(
     existingTxnIds: ctx.existingTxnIds,
     existingBuckets: ctx.existingBuckets,
   };
+  const options: GenericPreviewOptions = { categories: ctx.categories };
   const source = extension === 'xls' ? 'xls' : 'xlsx';
   const wechat = buildWechatPreviewFromRows(rows, input, source);
   if (wechat.ok) return { ok: true, preview: wechat, sourceLabel: '微信账单' };
@@ -147,32 +179,84 @@ function previewSpreadsheetRows(
   }
   const alipay = buildAlipayPreviewFromRows(rows, input);
   if (alipay.ok) return { ok: true, preview: alipay, sourceLabel: '支付宝账单' };
+  if (alipay.code && alipay.code !== ErrorCode.HEADER_UNRECOGNIZED) {
+    return fail(alipay.code, '账单');
+  }
+
+  if (override) {
+    const headerRow = rows[override.headerIndex];
+    if (headerRow) {
+      const headers = trimTrailingEmpty(headerRow.fields.map((field) => field.trim()));
+      if (genericHeaderSignature(headers) === override.signature) {
+        const generic = buildGenericPreviewAt(
+          rows,
+          override.headerIndex,
+          override.mapping,
+          input,
+          options
+        );
+        if (generic.ok) return { ok: true, preview: generic, sourceLabel: GENERIC_SOURCE_LABEL };
+        return fail(generic.code ?? ErrorCode.HEADER_UNRECOGNIZED, '账单');
+      }
+    }
+  }
+
+  const saved = findSavedMappingMatch(rows, ctx.savedMappings);
+  if (saved) {
+    const generic = buildGenericPreviewAt(rows, saved.headerIndex, saved.mapping, input, options);
+    if (generic.ok) return { ok: true, preview: generic, sourceLabel: GENERIC_SOURCE_LABEL };
+    if (generic.code !== ErrorCode.HEADER_UNRECOGNIZED) {
+      return fail(generic.code ?? ErrorCode.PARSE_ABORTED, '账单');
+    }
+  }
+
+  if (locateGenericHeader(rows) >= 0) {
+    const generic = buildGenericPreviewFromRows(rows, input, options);
+    if (generic.ok) return { ok: true, preview: generic, sourceLabel: GENERIC_SOURCE_LABEL };
+    if (generic.code !== ErrorCode.HEADER_UNRECOGNIZED) {
+      return fail(generic.code ?? ErrorCode.PARSE_ABORTED, '账单');
+    }
+  }
+
+  const candidate = buildMappingCandidate(rows);
+  if (candidate) {
+    return {
+      ok: false,
+      code: ErrorCode.HEADER_UNRECOGNIZED,
+      sourceLabel: '账单',
+      mapping: candidate,
+    };
+  }
   return fail(alipay.code ?? ErrorCode.HEADER_UNRECOGNIZED, '账单');
 }
 
 function previewSpreadsheetWorkbooks(
   workbooks: readonly SpreadsheetWorkbook[],
   ctx: BillPreviewContext,
-  extension: string
+  extension: string,
+  override?: GenericMappingOverride
 ): BillPreviewOutcome {
   let firstFail: BillPreviewOutcome | null = null;
   let firstEmpty: BillPreviewOutcome | null = null;
+  let firstMapping: BillPreviewOutcome | null = null;
   for (const workbook of workbooks) {
-    const outcome = previewSpreadsheetRows(workbook.rows, ctx, extension);
+    const outcome = previewSpreadsheetRows(workbook.rows, ctx, extension, override);
     if (outcome.ok) {
       if ((outcome.preview?.added ?? 0) > 0 || workbooks.length === 1) return outcome;
       if (!firstEmpty) firstEmpty = outcome;
       continue;
     }
+    if (outcome.mapping && !firstMapping) firstMapping = outcome;
     if (!firstFail) firstFail = outcome;
   }
-  return firstEmpty ?? firstFail ?? fail(ErrorCode.HEADER_UNRECOGNIZED, '账单');
+  return firstEmpty ?? firstMapping ?? firstFail ?? fail(ErrorCode.HEADER_UNRECOGNIZED, '账单');
 }
 
 export function previewBillBytes(
   fileName: string,
   bytes: Uint8Array,
-  ctx: BillPreviewContext
+  ctx: BillPreviewContext,
+  override?: GenericMappingOverride
 ): BillPreviewOutcome {
   const ext = getBillFileExtension(fileName);
   if (bytes.length === 0) return fail(ErrorCode.NO_FILE, '账单');
@@ -185,7 +269,7 @@ export function previewBillBytes(
       return fail(ErrorCode.EXCEL_PARSE_FAILED, '账单');
     }
     if (workbooks.length === 0) return fail(ErrorCode.EXCEL_PARSE_FAILED, '账单');
-    return previewSpreadsheetWorkbooks(workbooks, ctx, ext);
+    return previewSpreadsheetWorkbooks(workbooks, ctx, ext, override);
   }
   if (ext === 'pdf') {
     try {
