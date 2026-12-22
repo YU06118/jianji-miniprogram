@@ -12,6 +12,7 @@
     "pages/search/index",
     "pages/data-manage/index",
     "pages/trash/index",
+    "pages/experience/index",
     "pages/privacy/index",
     "pages/terms/index",
     "pages/about/index"

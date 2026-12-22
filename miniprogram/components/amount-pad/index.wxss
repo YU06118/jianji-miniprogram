@@ -25,7 +25,7 @@
 }
 
 .amount-pad__key--pressed {
-  transform: scale(var(--scale-press));
+  transform: scale(0.92) translateY(1px);
   opacity: 0.8;
 }
 

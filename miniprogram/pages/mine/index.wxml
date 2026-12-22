@@ -22,6 +22,7 @@
 
     <view class="mine-section">
       <glass-cell title="外观主题" desc="{{themeDesc}}" icon="◐" bind:tapcell="onToggleTheme" />
+      <glass-cell title="体验设置" desc="{{experienceDesc}}" icon="✦" data-url="/pages/experience/index" bind:tapcell="goTo" />
       <glass-cell title="隐私指引" desc="数据用途与用户权利" icon="🛡" data-url="/pages/privacy/index" bind:tapcell="goTo" />
       <glass-cell title="用户协议" desc="服务条款与免责说明" icon="📄" data-url="/pages/terms/index" bind:tapcell="goTo" />
       <glass-cell title="关于简记" desc="版本与说明" icon="◉" data-url="/pages/about/index" bind:tapcell="goTo" />

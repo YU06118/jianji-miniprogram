@@ -1,12 +1,15 @@
 import type { CompatInfo } from '../../types';
 import { getSyncStatus } from '../../services/cloud-sync.service';
 import { getThemeBootstrap } from '../../utils/nav';
-import { getThemeMode, setThemeMode, themeModeLabel } from '../../utils/theme';
+import { getThemeMode, setThemeMode, themeModeLabel, applyThemeSurface } from '../../utils/theme';
 import type { ThemeMode } from '../../utils/theme';
+import { getReduceMotion } from '../../utils/motion';
+import { getHapticStrength, hapticStrengthLabel } from '../../utils/haptics';
 import { playTabEnter } from '../../utils/page-transition';
 
 interface TabBarInstance {
   setData(data: { selected: number }): void;
+  refreshAppearance?: () => void;
 }
 
 interface MineData {
@@ -16,6 +19,7 @@ interface MineData {
   syncDesc: string;
   themeMode: ThemeMode;
   themeDesc: string;
+  experienceDesc: string;
 }
 
 Page({
@@ -26,6 +30,7 @@ Page({
     syncDesc: '默认关闭，可插拔',
     themeMode: 'dark',
     themeDesc: '深色主题，点按切换',
+    experienceDesc: '动效开启 · 轻震动',
   } as MineData,
 
   onLoad(): void {
@@ -35,11 +40,22 @@ Page({
   onShow(): void {
     if (typeof this.getTabBar === 'function') {
       const tabBar = this.getTabBar() as unknown as TabBarInstance | undefined;
-      if (tabBar) tabBar.setData({ selected: 2 });
+      if (tabBar) {
+        tabBar.setData({ selected: 2 });
+        if (typeof tabBar.refreshAppearance === 'function') tabBar.refreshAppearance();
+      }
     }
     playTabEnter(this);
     this.refreshSyncDesc();
     this.refreshTheme();
+    this.refreshExperienceDesc();
+  },
+
+  refreshExperienceDesc(): void {
+    const motion = getReduceMotion() ? '减少动效' : '动效开启';
+    const strength = getHapticStrength();
+    const haptic = strength === 'off' ? '震动关闭' : `${hapticStrengthLabel(strength)}震动`;
+    this.setData({ experienceDesc: `${motion} · ${haptic}` });
   },
 
   refreshTheme(): void {
@@ -54,7 +70,12 @@ Page({
   onToggleTheme(): void {
     const next: ThemeMode = this.data.themeMode === 'light' ? 'dark' : 'light';
     setThemeMode(next);
+    applyThemeSurface(next);
     this.refreshTheme();
+    if (typeof this.getTabBar === 'function') {
+      const tabBar = this.getTabBar() as unknown as TabBarInstance | undefined;
+      if (tabBar && typeof tabBar.refreshAppearance === 'function') tabBar.refreshAppearance();
+    }
   },
 
   refreshSyncDesc(): void {

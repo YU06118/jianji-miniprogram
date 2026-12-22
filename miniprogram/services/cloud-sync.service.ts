@@ -11,9 +11,11 @@ import {
   getSetting,
   setSetting,
   STORAGE_KEYS,
+  MAX_RECORDS_BYTES,
 } from '../utils/storage';
 import { isValidDocId, mergeByUpdatedAt, pendingUploads, stripOwner } from './sync-merge.service';
 import type { Syncable } from './sync-merge.service';
+import { utf8ByteLength } from '../utils/utf8';
 
 const SYNC_ENABLED_KEY = 'cloudSyncEnabled';
 const LAST_AT_KEY = 'cloudSyncLastAt';
@@ -23,9 +25,10 @@ const LAST_AUTO_ATTEMPT_KEY = 'cloudSyncLastAutoAttemptAt';
 
 export const AUTO_SYNC_MIN_INTERVAL_MS = 10 * 60 * 1000;
 
-// wx.setStorageSync 单 key 上限 1MB，超限必须显式报错而不是假装同步成功
-const STORAGE_LIMIT_BYTES = 1024 * 1024;
-const STORAGE_WARN_BYTES = Math.floor(STORAGE_LIMIT_BYTES * 0.9);
+// 账本超过 1MB 时分片存储，上限提升到 10MB；其他单 key 仍受微信 1MB 限制
+const SINGLE_KEY_LIMIT_BYTES = 1024 * 1024;
+const SINGLE_KEY_WARN_BYTES = Math.floor(SINGLE_KEY_LIMIT_BYTES * 0.9);
+const RECORDS_WARN_BYTES = Math.floor(MAX_RECORDS_BYTES * 0.9);
 
 const CODE_HINT: Record<string, string> = {
   unauthorized: '云函数拿不到用户身份，请确认小程序 AppID 与云开发环境已绑定',
@@ -37,7 +40,7 @@ const CODE_HINT: Record<string, string> = {
   network: '无法连接云开发，请检查网络后重试',
   empty_result: '云端未返回数据，请重新部署 sync 云函数',
   cloud_init: '云开发初始化失败，请确认已开通云开发',
-  storage_limit: '本地单个存储 key 已超 1MB 上限，请导出备份后清理历史记录',
+  storage_limit: '本地账本已超 10MB 上限，或单项数据超过 1MB，请导出备份后清理历史记录',
   storage_quota: '本地存储空间不足，请清理后重试',
   local: '客户端异常',
 };
@@ -173,28 +176,15 @@ function normalizePayload(raw: unknown): SyncPayload {
   };
 }
 
-function byteLength(text: string): number {
-  let bytes = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i);
-    if (code < 0x80) bytes += 1;
-    else if (code < 0x800) bytes += 2;
-    else if (code >= 0xd800 && code <= 0xdbff) {
-      bytes += 4;
-      i += 1;
-    } else bytes += 3;
-  }
-  return bytes;
-}
-
-function plannedBytes(label: string, value: unknown): number {
+function plannedBytes(label: string, value: unknown, limitBytes: number): number {
   const text = JSON.stringify(value);
-  const bytes = byteLength(typeof text === 'string' ? text : '');
-  if (bytes >= STORAGE_LIMIT_BYTES) {
+  const bytes = utf8ByteLength(typeof text === 'string' ? text : '');
+  if (bytes >= limitBytes) {
     const mb = (bytes / 1024 / 1024).toFixed(2);
+    const limitMb = Math.round(limitBytes / 1024 / 1024);
     throw new SyncFailure(
       'storage_limit',
-      `${label} 写回需要约 ${mb}MB，超过单 key 1MB 上限，已中止写回（云端数据仍保留）`
+      `${label} 写回需要约 ${mb}MB，超过 ${limitMb}MB 上限，已中止写回（云端数据仍保留）`
     );
   }
   return bytes;
@@ -208,11 +198,11 @@ export function applyRemotePayload(payload: SyncPayload): ApplyResult {
   const recurring = mergeByUpdatedAt(local.recurring, stripOwner(payload.recurring)).merged;
 
   // 先全部估算再写，避免超限时只写进去一半
-  const sizes = [
-    plannedBytes(STORAGE_KEYS.records, records),
-    plannedBytes(STORAGE_KEYS.accounts, accounts),
-    plannedBytes(STORAGE_KEYS.budgets, budgets),
-    plannedBytes(STORAGE_KEYS.recurring, recurring),
+  const recordBytes = plannedBytes(STORAGE_KEYS.records, records, MAX_RECORDS_BYTES);
+  const otherSizes = [
+    plannedBytes(STORAGE_KEYS.accounts, accounts, SINGLE_KEY_LIMIT_BYTES),
+    plannedBytes(STORAGE_KEYS.budgets, budgets, SINGLE_KEY_LIMIT_BYTES),
+    plannedBytes(STORAGE_KEYS.recurring, recurring, SINGLE_KEY_LIMIT_BYTES),
   ];
 
   try {
@@ -221,15 +211,47 @@ export function applyRemotePayload(payload: SyncPayload): ApplyResult {
     saveBudgets(budgets);
     saveRecurring(recurring);
   } catch (error) {
-    throw new SyncFailure('storage_quota', `写回本地存储失败：${errorText(error)}`);
+    // 写回失败时尽量把已写入的账本/账户等恢复到合并前，避免半套云端数据；
+    // 逐项恢复，避免前一项恢复抛错导致后面的字段没有回滚。
+    const failedRestore: string[] = [];
+    const restore = (label: string, fn: () => void): void => {
+      try {
+        fn();
+      } catch {
+        failedRestore.push(label);
+      }
+    };
+    restore('账本', () => saveRecords(local.records));
+    restore('账户', () => saveAccounts(local.accounts));
+    restore('预算', () => saveBudgets(local.budgets));
+    restore('周期规则', () => saveRecurring(local.recurring));
+    const rollbackSuffix =
+      failedRestore.length > 0 ? `；回滚未完成：${failedRestore.join('、')}` : '';
+    throw new SyncFailure(
+      'storage_quota',
+      `写回本地存储失败：${errorText(error)}${rollbackSuffix}`
+    );
   }
 
-  const overLimitSoon = sizes.some((size) => size >= STORAGE_WARN_BYTES);
-  return {
-    warn: overLimitSoon
-      ? `本地记录已占用约 ${(sizes[0] / 1024 / 1024).toFixed(2)}MB，接近单 key 1MB 上限，建议导出备份后清理历史记录`
-      : '',
-  };
+  const warns: string[] = [];
+  if (recordBytes >= RECORDS_WARN_BYTES) {
+    warns.push(
+      `本地记录已占用约 ${(recordBytes / 1024 / 1024).toFixed(2)}MB，接近账本 10MB 上限，建议导出备份后清理历史记录`
+    );
+  }
+  if (otherSizes.some((size) => size >= SINGLE_KEY_WARN_BYTES)) {
+    warns.push('本地其他数据接近单 key 1MB 上限，建议导出备份后清理历史记录');
+  }
+  return { warn: warns.join('；') };
+}
+
+function safeSetSetting<T>(key: string, value: T): void {
+  try {
+    setSetting(key, value);
+  } catch (error) {
+    // 账本写满等场景下状态设置失败不能反过来让同步 Promise 拒绝或页面卡住
+    console.error('[JJ][cloudSync] setting write failed', key, errorText(error));
+  }
 }
 
 function pickUploadable<T extends Syncable>(items: T[]): { items: T[]; skipped: number } {
@@ -308,9 +330,9 @@ async function runSyncOnce(): Promise<SyncOutcome> {
     const rejected = (response.rejected ?? []).length + (response.invalidId ?? []).length;
     const failed = (response.failed ?? []).length;
 
-    setSetting(LAST_AT_KEY, Date.now());
-    setSetting(LAST_ERROR_KEY, '');
-    setSetting(LAST_WARN_KEY, '');
+    safeSetSetting(LAST_AT_KEY, Date.now());
+    safeSetSetting(LAST_ERROR_KEY, '');
+    safeSetSetting(LAST_WARN_KEY, '');
 
     const problems: string[] = [];
     if (failed > 0) problems.push(`${failed} 条写入云端失败`);
@@ -323,12 +345,12 @@ async function runSyncOnce(): Promise<SyncOutcome> {
     if (problems.length > 0) {
       const head = buckets.length > 0 ? [`成功 ${accepted} 条`] : [];
       const message = `部分同步：${[...head, ...problems].join('，')}`;
-      setSetting(LAST_ERROR_KEY, message);
+      safeSetSetting(LAST_ERROR_KEY, message);
       return { ok: true, partial: true, message };
     }
     if (warns.length > 0) {
       const message = warns.join('；');
-      setSetting(LAST_WARN_KEY, message);
+      safeSetSetting(LAST_WARN_KEY, message);
       return { ok: true, partial: true, message };
     }
     return { ok: true, partial: false, message: '同步完成' };
@@ -337,8 +359,8 @@ async function runSyncOnce(): Promise<SyncOutcome> {
       error instanceof SyncFailure ? error : new SyncFailure('local', errorText(error));
     console.error('[JJ][cloudSync]', failure.code, failure.message);
     const message = humanize(failure.code, failure.message);
-    setSetting(LAST_ERROR_KEY, message);
-    setSetting(LAST_WARN_KEY, '');
+    safeSetSetting(LAST_ERROR_KEY, message);
+    safeSetSetting(LAST_WARN_KEY, '');
     return { ok: false, partial: false, message };
   }
 }
@@ -352,7 +374,7 @@ export async function autoSyncIfDue(
   if (lastSyncAt > 0 && now - lastSyncAt < minIntervalMs) return null;
   const lastAttempt = getSetting<number>(LAST_AUTO_ATTEMPT_KEY, 0);
   if (lastAttempt > 0 && now - lastAttempt < minIntervalMs) return null;
-  setSetting(LAST_AUTO_ATTEMPT_KEY, now);
+  safeSetSetting(LAST_AUTO_ATTEMPT_KEY, now);
   return syncOnce();
 }
 

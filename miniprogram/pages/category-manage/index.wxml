@@ -3,8 +3,8 @@
   <nav-bar title="分类管理" />
   <view class="page-content page-content--under-nav">
     <view class="cat-tabs">
-      <view class="cat-tab {{type === 'expense' ? 'cat-tab--active' : ''}}" data-type="expense" bindtap="onTypeChange">支出分类</view>
-      <view class="cat-tab {{type === 'income' ? 'cat-tab--active' : ''}}" data-type="income" bindtap="onTypeChange">收入分类</view>
+      <view class="cat-tab {{type === 'expense' ? 'cat-tab--active' : ''}}" hover-class="cat-tab--pressed" hover-start-time="0" hover-stay-time="70" data-type="expense" bindtap="onTypeChange">支出分类</view>
+      <view class="cat-tab {{type === 'income' ? 'cat-tab--active' : ''}}" hover-class="cat-tab--pressed" hover-start-time="0" hover-stay-time="70" data-type="income" bindtap="onTypeChange">收入分类</view>
     </view>
 
     <glass-card padded wx:for="{{accounts}}" wx:key="_id" extClass="cat-item {{item.parentId ? 'cat-item--child' : ''}}">
@@ -14,9 +14,9 @@
         <view class="cat-item__badge">{{item.builtIn ? '预设' : '自定义'}} · {{item.parentId ? '二级分类' : '一级分类'}}</view>
       </view>
       <view class="cat-item__actions">
-        <view class="cat-item__btn" data-index="{{index}}" bindtap="onMoveUp">↑</view>
-        <view class="cat-item__btn" data-id="{{item._id}}" bindtap="showEditDialog">✎</view>
-        <view class="cat-item__btn cat-item__btn--danger" data-id="{{item._id}}" bindtap="onDelete">✕</view>
+        <view class="cat-item__btn" hover-class="cat-item__btn--pressed" hover-start-time="0" hover-stay-time="70" data-index="{{index}}" bindtap="onMoveUp">↑</view>
+        <view class="cat-item__btn" hover-class="cat-item__btn--pressed" hover-start-time="0" hover-stay-time="70" data-id="{{item._id}}" bindtap="showEditDialog">✎</view>
+        <view class="cat-item__btn cat-item__btn--danger" hover-class="cat-item__btn--pressed" hover-start-time="0" hover-stay-time="70" data-id="{{item._id}}" bindtap="onDelete">✕</view>
       </view>
     </glass-card>
 

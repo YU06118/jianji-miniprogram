@@ -16,9 +16,9 @@
         <text class="rc-item__amount {{item.type === 'income' ? 'text-income' : 'text-expense'}}">{{item.type === 'income' ? '+' : '−'}} ¥{{item.amountText}}</text>
       </view>
       <view class="rc-item__actions">
-        <view class="rc-item__action" data-id="{{item.id}}" bindtap="onToggleEnabled">{{item.enabled ? '停用' : '启用'}}</view>
-        <view class="rc-item__action" data-id="{{item.id}}" bindtap="onEdit">编辑</view>
-        <view class="rc-item__action rc-item__action--danger" data-id="{{item.id}}" bindtap="onDelete">删除</view>
+        <view class="rc-item__action" hover-class="rc-item__action--pressed" hover-start-time="0" hover-stay-time="70" data-id="{{item.id}}" bindtap="onToggleEnabled">{{item.enabled ? '停用' : '启用'}}</view>
+        <view class="rc-item__action" hover-class="rc-item__action--pressed" hover-start-time="0" hover-stay-time="70" data-id="{{item.id}}" bindtap="onEdit">编辑</view>
+        <view class="rc-item__action rc-item__action--danger" hover-class="rc-item__action--pressed" hover-start-time="0" hover-stay-time="70" data-id="{{item.id}}" bindtap="onDelete">删除</view>
       </view>
     </glass-card>
 
@@ -32,8 +32,8 @@
       <view class="rc-form__row">
         <text class="rc-form__label">类型</text>
         <view class="rc-form__types">
-          <view class="rc-chip {{formType === 'expense' ? 'rc-chip--active' : ''}}" data-type="expense" bindtap="onFormTypeChange">支出</view>
-          <view class="rc-chip {{formType === 'income' ? 'rc-chip--active' : ''}}" data-type="income" bindtap="onFormTypeChange">收入</view>
+          <view class="rc-chip {{formType === 'expense' ? 'rc-chip--active' : ''}}" hover-class="rc-chip--pressed" hover-start-time="0" hover-stay-time="70" data-type="expense" bindtap="onFormTypeChange">支出</view>
+          <view class="rc-chip {{formType === 'income' ? 'rc-chip--active' : ''}}" hover-class="rc-chip--pressed" hover-start-time="0" hover-stay-time="70" data-type="income" bindtap="onFormTypeChange">收入</view>
         </view>
       </view>
       <view class="rc-form__row">

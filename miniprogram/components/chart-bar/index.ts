@@ -1,4 +1,5 @@
 import { toBars } from '../../utils/chart-geometry';
+import { getReduceMotion } from '../../utils/motion';
 import { TOKEN_ACCENT, TOKEN_DIVIDER, TOKEN_EXPENSE, TOKEN_TEXT_3 } from '../../utils/tokens';
 import { raf, cancelRaf } from '../../utils/raf';
 
@@ -31,6 +32,7 @@ const GRID_RATIOS = [0.25, 0.5, 0.75];
 const PLOT_TOP = 8;
 const LABEL_BAND = 28;
 const MAX_QUERY_RETRY = 3;
+const ANIMATION_MS = 480;
 
 Component({
   properties: {
@@ -164,7 +166,7 @@ Component({
       const gridColor = this.properties.gridColor;
       const labelColor = this.properties.labelColor;
 
-      const animate = (progress: number): void => {
+      const draw = (progress: number): void => {
         ctx.clearRect(0, 0, width, height);
         ctx.strokeStyle = gridColor;
         ctx.lineWidth = 1;
@@ -186,13 +188,26 @@ Component({
           ctx.fillStyle = labelColor;
           ctx.fillText(bar.label, bar.x + bar.width / 2, height - 6);
         });
+      };
+
+      if (getReduceMotion()) {
+        draw(1);
+        self._rafId = undefined;
+        return;
+      }
+
+      const startTime = Date.now();
+      const animate = (): void => {
+        const progress = Math.min((Date.now() - startTime) / ANIMATION_MS, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        draw(eased);
         if (progress < 1) {
-          self._rafId = raf(() => animate(Math.min(progress + 0.08, 1)));
+          self._rafId = raf(animate);
         } else {
           self._rafId = undefined;
         }
       };
-      self._rafId = raf(() => animate(0.08));
+      self._rafId = raf(animate);
     },
   },
 });

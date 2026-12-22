@@ -9,6 +9,8 @@ import {
   sanitizeAmountInput,
 } from '../../utils/money';
 import { getThemeBootstrap } from '../../utils/nav';
+import { triggerHaptic } from '../../utils/haptics';
+import { motionDuration } from '../../utils/motion';
 import { pickAndCompressImages } from '../../utils/image';
 import { showErrorToast, showSuccessToast } from '../../utils/logger';
 import { collectHistoryTags, MAX_TAGS, MAX_TAG_LENGTH, normalizeTags } from '../../utils/tags';
@@ -36,7 +38,7 @@ interface EditorData {
   closing: boolean;
 }
 
-const EXIT_DURATION = 320;
+const EXIT_MOTION_MS = 360;
 
 // 输入框显示值与 amountText 必须一致：非法字符与超限部分直接截断，不留隐形差异
 function clampAmountText(raw: string): string {
@@ -299,6 +301,7 @@ Page({
         createRecord(payload);
       }
       showSuccessToast(this.data.editId ? '已更新' : '已记录');
+      triggerHaptic();
       this.scheduleExit();
     } catch (error) {
       this.setData({ closing: false });
@@ -323,6 +326,7 @@ Page({
         keyboardOffset: 0,
       });
       showSuccessToast('已记录，继续记下一笔');
+      triggerHaptic();
     } catch (error) {
       showErrorToast(error instanceof Error ? error.message : '保存失败');
     }
@@ -344,7 +348,7 @@ Page({
     self._exitTimer = setTimeout(() => {
       self._exitTimer = undefined;
       wx.navigateBack();
-    }, EXIT_DURATION);
+    }, motionDuration(EXIT_MOTION_MS));
   },
 
   onUnload(): void {

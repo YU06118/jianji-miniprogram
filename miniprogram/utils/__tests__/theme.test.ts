@@ -1,6 +1,13 @@
 import { setStorageAdapter } from '../storage';
 import type { StorageAdapter } from '../storage';
-import { getThemeMode, setThemeMode, themeModeLabel, withThemeClass } from '../theme';
+import {
+  applyThemeSurface,
+  getThemeMode,
+  getThemeSurface,
+  setThemeMode,
+  themeModeLabel,
+  withThemeClass,
+} from '../theme';
 
 function memoryAdapter(): StorageAdapter {
   const data = new Map<string, string>();
@@ -35,5 +42,28 @@ describe('utils/theme', () => {
     expect(withThemeClass('theme-root theme-root--light', 'light')).toBe(
       'theme-root theme-root--light'
     );
+  });
+
+  it('主题窗口底色与同步调用', () => {
+    expect(getThemeSurface('dark')).toEqual({ top: '#05030A', bottom: '#0B0716' });
+    expect(getThemeSurface('light')).toEqual({ top: '#FBF9FF', bottom: '#E9E3F7' });
+    const setBackgroundColor = jest.fn();
+    const holder = globalThis as unknown as {
+      wx?: Record<string, unknown>;
+    };
+    const original = holder.wx;
+    holder.wx = { ...(original ?? {}), setBackgroundColor };
+    try {
+      applyThemeSurface('light');
+      expect(setBackgroundColor).toHaveBeenCalledWith(
+        expect.objectContaining({
+          backgroundColor: '#E9E3F7',
+          backgroundColorTop: '#FBF9FF',
+          backgroundColorBottom: '#E9E3F7',
+        })
+      );
+    } finally {
+      holder.wx = original;
+    }
   });
 });

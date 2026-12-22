@@ -1,32 +1,32 @@
 .editor-root {
   position: relative;
   min-height: 100vh;
-  animation: editor-slide-in var(--dur-enter) var(--ease-standard);
+  animation: editor-slide-in var(--dur-enter) var(--ease-enter) both;
 }
 
 @keyframes editor-slide-in {
   from {
-    transform: translateY(100%);
+    transform: translateY(100%) scale(0.98);
     opacity: 0;
   }
   to {
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
     opacity: 1;
   }
 }
 
 .editor-root--closing {
-  animation: editor-slide-out var(--dur-medium) var(--ease-standard) forwards;
+  animation: editor-slide-out var(--dur-medium) var(--ease-exit) forwards;
   pointer-events: none;
 }
 
 @keyframes editor-slide-out {
   from {
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
     opacity: 1;
   }
   to {
-    transform: translateY(100%);
+    transform: translateY(100%) scale(0.98);
     opacity: 0;
   }
 }
@@ -35,7 +35,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: calc(var(--nav-safe-top, env(safe-area-inset-top)) + var(--sp-3)) var(--page-gutter) var(--sp-3);
+  padding: calc(var(--nav-safe-top, env(safe-area-inset-top)) + var(--sp-3)) var(--page-gutter)
+    var(--sp-3);
 }
 
 .editor-close,
@@ -43,6 +44,17 @@
   width: var(--sp-6);
   font-size: var(--fs-title);
   color: var(--color-text-2);
+}
+
+.editor-close {
+  transition:
+    transform var(--dur-micro) var(--ease-standard),
+    opacity var(--dur-micro) var(--ease-standard);
+}
+
+.editor-close--pressed {
+  transform: scale(0.84);
+  opacity: 0.78;
 }
 
 .editor-tabs {
@@ -55,15 +67,18 @@
   font-size: var(--fs-body);
   color: var(--color-text-2);
   border-radius: var(--radius-pill);
-  transition:
-    transform var(--dur-short) var(--ease-standard),
-    color var(--dur-short) var(--ease-standard);
+  transition: transform var(--dur-short) var(--ease-standard);
 }
 
 .editor-tab--active {
   color: var(--color-text-1);
   background: var(--color-danger-tint);
   transform: scale(1.04);
+}
+
+.editor-tab--pressed {
+  transform: scale(0.94);
+  opacity: var(--opacity-pressed);
 }
 
 .editor-tab--active.editor-tab--income {
@@ -81,20 +96,28 @@
 
 .editor-amount__value {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--sp-2);
   font-size: var(--fs-amount-lg);
+  line-height: 1.25;
   font-weight: 700;
   margin-top: var(--sp-2);
 }
 
 .editor-amount__sign {
+  flex-shrink: 0;
   font-size: var(--fs-amount-md);
+  line-height: 1;
 }
 
 .editor-amount__input {
   flex: 1;
   min-width: 0;
+  height: 1.25em;
+  min-height: 1.25em;
+  line-height: 1.25em;
+  padding: 0;
+  font-family: inherit;
   font-size: var(--fs-amount-lg);
   font-weight: 700;
   color: inherit;
@@ -131,12 +154,17 @@
   background: var(--color-glass-fill);
   transition:
     transform var(--dur-short) var(--ease-emphasis),
-    background var(--dur-short) var(--ease-standard);
+    opacity var(--dur-micro) var(--ease-standard);
 }
 
 .editor-grid__item--active {
   transform: scale(1.06);
   background: var(--color-glass-highlight);
+}
+
+.editor-grid__item--pressed {
+  transform: scale(0.93);
+  opacity: var(--opacity-pressed);
 }
 
 .editor-grid__icon {
@@ -209,7 +237,7 @@
 
 .editor-meta__today--pressed {
   transform: scale(var(--scale-press));
-  opacity: 0.85;
+  opacity: var(--opacity-pressed);
 }
 
 .editor-meta__row--tags {
@@ -266,6 +294,14 @@
   color: var(--color-text-2);
   border-radius: var(--radius-pill);
   background: var(--color-glass-fill);
+  transition:
+    transform var(--dur-micro) var(--ease-standard),
+    opacity var(--dur-micro) var(--ease-standard);
+}
+
+.editor-tag-suggest__item--pressed {
+  transform: scale(0.93);
+  opacity: var(--opacity-pressed);
 }
 
 .editor-meta__row--images {
@@ -315,6 +351,14 @@
   background: var(--color-glass-fill);
   color: var(--color-text-2);
   font-size: var(--fs-title);
+  transition:
+    transform var(--dur-micro) var(--ease-standard),
+    opacity var(--dur-micro) var(--ease-standard);
+}
+
+.editor-images__add--pressed {
+  transform: scale(0.9);
+  opacity: var(--opacity-pressed);
 }
 
 .editor-footer {

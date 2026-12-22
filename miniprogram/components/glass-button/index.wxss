@@ -51,8 +51,8 @@
 }
 
 .glass-btn--pressed {
-  transform: scale(var(--scale-press));
-  opacity: 0.9;
+  transform: scale(var(--scale-press)) translateY(1px);
+  opacity: var(--opacity-pressed);
 }
 
 .glass-btn--disabled {

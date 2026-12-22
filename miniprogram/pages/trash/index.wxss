@@ -3,6 +3,7 @@
   font-size: var(--fs-body);
   color: var(--color-text-3);
   padding: var(--sp-6) 0;
+  animation: empty-enter-kf var(--dur-medium) var(--ease-enter) both;
 }
 
 .trash-item {

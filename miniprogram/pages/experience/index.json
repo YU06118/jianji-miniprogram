@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "体验设置",
+  "usingComponents": {
+    "glass-card": "../../components/glass-card/index",
+    "glass-cell": "../../components/glass-cell/index",
+    "nav-bar": "../../components/nav-bar/index"
+  }
+}

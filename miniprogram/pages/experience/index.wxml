@@ -1,0 +1,36 @@
+<view class="theme-root {{pageEnterSeq === 1 ? 'anim-page-enter-a' : (pageEnterSeq === 2 ? 'anim-page-enter-b' : 'anim-page-enter-idle')}} {{compat && compat.rootClass ? compat.rootClass : ''}}" style="--nav-safe-top: {{navSafeTop}}px">
+  <view class="bg-glow" />
+  <nav-bar title="体验设置" />
+  <view class="page-content page-content--under-nav">
+    <view class="experience-section">
+      <glass-cell
+        title="减少动效"
+        desc="关闭列表错峰、弹层过渡与数字滚动"
+        value="{{reduceMotion ? '已开启' : '已关闭'}}"
+        arrow="{{false}}"
+        bind:tapcell="onToggleReduceMotion"
+      />
+    </view>
+
+    <glass-card padded extClass="experience-card">
+      <view class="experience-title">震动强度</view>
+      <view class="experience-sub">保存、删除等关键操作时触发，点选档位会立即试震一次。</view>
+      <view class="experience-options">
+        <view
+          wx:for="{{hapticOptions}}"
+          wx:key="value"
+          class="experience-option {{hapticStrength === item.value ? 'experience-option--active' : ''}}"
+          hover-class="experience-option--pressed"
+          hover-start-time="0"
+          hover-stay-time="70"
+          data-strength="{{item.value}}"
+          bindtap="onSelectHaptic"
+        >
+          <view class="experience-option__label">{{item.label}}</view>
+          <view class="experience-option__desc">{{item.desc}}</view>
+        </view>
+      </view>
+      <view class="experience-hint">当前：{{hapticCurrentLabel}}。部分机型可能不支持不同强度，不支持时会自动忽略。</view>
+    </glass-card>
+  </view>
+</view>

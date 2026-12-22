@@ -1,3 +1,7 @@
+import { getReduceMotion, motionDuration, withMotionClass } from '../utils/motion';
+import { getThemeMode, withThemeClass } from '../utils/theme';
+import { triggerHaptic } from '../utils/haptics';
+
 const PRESS_RELEASE_DELAY_MS = 180;
 const TAB_SWITCH_DELAY_MS = 160;
 
@@ -12,6 +16,7 @@ interface TabBarData {
   fallback: boolean;
   pressedIndex: number;
   indicatorWidth: number;
+  rootClass: string;
   list: TabItem[];
 }
 
@@ -37,6 +42,7 @@ Component({
     fallback: false,
     pressedIndex: -1,
     indicatorWidth: TABS.length > 0 ? 100 / TABS.length : 100,
+    rootClass: 'theme-root',
     list: TABS,
   } as TabBarData,
   lifetimes: {
@@ -51,6 +57,7 @@ Component({
       }>();
       const supported = app.globalData?.compat?.glassSupported;
       const count = this.data.list.length;
+      this.refreshAppearance();
       this.setData({
         fallback: supported === false,
         indicatorWidth: count > 0 ? 100 / count : 100,
@@ -64,7 +71,18 @@ Component({
       s._switchTimer = undefined;
     },
   },
+  pageLifetimes: {
+    show(): void {
+      this.refreshAppearance();
+    },
+  },
   methods: {
+    refreshAppearance(): void {
+      this.setData({
+        rootClass: withMotionClass(withThemeClass('theme-root', getThemeMode()), getReduceMotion()),
+      });
+    },
+
     onTouchStart(event: { currentTarget: { dataset: { index: number } } }): void {
       const s = ext(this);
       if (s._pressReleaseTimer !== undefined) clearTimeout(s._pressReleaseTimer);
@@ -78,7 +96,7 @@ Component({
       s._pressReleaseTimer = setTimeout(() => {
         s._pressReleaseTimer = undefined;
         s.setData({ pressedIndex: -1 });
-      }, PRESS_RELEASE_DELAY_MS);
+      }, motionDuration(PRESS_RELEASE_DELAY_MS));
     },
 
     onTouchEnd(): void {
@@ -105,12 +123,13 @@ Component({
         wx.pageScrollTo({ scrollTop: 0, duration: 200, fail: () => undefined });
         return;
       }
+      triggerHaptic();
       s._switchTimer = setTimeout(() => {
         s._switchTimer = undefined;
         const app = getApp<{ globalData?: { lastTabSwitchAt?: number } }>();
         if (app.globalData) app.globalData.lastTabSwitchAt = Date.now();
         wx.switchTab({ url: path });
-      }, TAB_SWITCH_DELAY_MS);
+      }, motionDuration(TAB_SWITCH_DELAY_MS));
     },
   },
 });

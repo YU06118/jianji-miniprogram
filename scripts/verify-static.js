@@ -63,6 +63,69 @@ for (const f of wxss) {
 }
 report('wxss 零硬编码色值', wxssBad.length === 0, wxssBad.join(' | '));
 
+const RAW_DURATION_RE = /\b\d+(?:\.\d+)?m?s\b/;
+const motionPropBad = [];
+const motionDurationBad = [];
+for (const f of walk(MINI, '.wxss')) {
+  const text = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const match of text.matchAll(/transition\s*:\s*([^;{}]+);/g)) {
+    const value = match[1].trim();
+    if (value === 'none') continue;
+    for (const item of value.split(',').map((part) => part.trim()).filter(Boolean)) {
+      const prop = item.split(/\s+/)[0];
+      if (prop !== 'transform' && prop !== 'opacity') {
+        motionPropBad.push(`${rel(f)} transition: ${item}`);
+      }
+      if (!item.includes('var(--dur-') || RAW_DURATION_RE.test(item)) {
+        motionDurationBad.push(`${rel(f)} transition: ${item}`);
+      }
+    }
+  }
+  for (const match of text.matchAll(/animation\s*:\s*([^;{}]+);/g)) {
+    const value = match[1].trim();
+    if (value === 'none') continue;
+    if (!value.includes('var(--dur-') || RAW_DURATION_RE.test(value)) {
+      motionDurationBad.push(`${rel(f)} animation: ${value}`);
+    }
+  }
+  let cursor = 0;
+  for (;;) {
+    const start = text.indexOf('@keyframes', cursor);
+    if (start < 0) break;
+    const open = text.indexOf('{', start);
+    if (open < 0) break;
+    let depth = 1;
+    let end = open + 1;
+    while (end < text.length && depth > 0) {
+      if (text[end] === '{') depth += 1;
+      else if (text[end] === '}') depth -= 1;
+      end += 1;
+    }
+    const block = text.slice(open + 1, end - 1);
+    for (const step of block.matchAll(/\{([^{}]*)\}/g)) {
+      for (const decl of step[1].split(';')) {
+        const trimmed = decl.trim();
+        if (!trimmed) continue;
+        const prop = trimmed.split(':')[0].trim();
+        if (prop !== 'transform' && prop !== 'opacity') {
+          motionPropBad.push(`${rel(f)} @keyframes: ${prop}`);
+        }
+      }
+    }
+    cursor = end;
+  }
+}
+report(
+  '动效只动 transform/opacity',
+  motionPropBad.length === 0,
+  motionPropBad.slice(0, 8).join(' | '),
+);
+report(
+  '动效时长引用 --dur-* token',
+  motionDurationBad.length === 0,
+  motionDurationBad.slice(0, 8).join(' | '),
+);
+
 const ts = walk(MINI, '.ts').filter(
   (f) => !f.endsWith('tokens.ts') && !f.includes(`${path.sep}__tests__${path.sep}`),
 );

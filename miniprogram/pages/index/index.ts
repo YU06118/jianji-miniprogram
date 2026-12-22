@@ -4,11 +4,18 @@ import { queryRecords, groupByDay, deleteRecord, PAGE_SIZE } from '../../service
 import { ensurePresetAccounts, listAccounts } from '../../services/category.service';
 import { budgetsOfMonth, computeProgress, dailyAllowance } from '../../services/budget.service';
 import { materializeDueRecurring } from '../../services/recurring.service';
-import { monthOf, shiftMonth, todayISO8 } from '../../utils/date';
+import { isValidMonth, monthOf, shiftMonth, todayISO8 } from '../../utils/date';
 import { getThemeBootstrap } from '../../utils/nav';
+import { getReduceMotion, motionDuration } from '../../utils/motion';
+import { triggerHaptic } from '../../utils/haptics';
 import { playTabEnter } from '../../utils/page-transition';
 import { formatYuan, ratioOf } from '../../utils/money';
 import { showSuccessToast } from '../../utils/logger';
+
+const LIST_STAGGER_MAX = 8;
+const LIST_STAGGER_MS = 34;
+const LIST_ANIMATION_SETTLE_MS = 680;
+const DELETE_MOTION_MS = 220;
 
 interface ViewRecord {
   _id: string;
@@ -18,6 +25,7 @@ interface ViewRecord {
   tags: string[];
   type: 'income' | 'expense';
   amountText: string;
+  enterDelay: number;
 }
 
 interface ViewGroup {
@@ -48,6 +56,7 @@ interface IndexData {
   loading: boolean;
   empty: boolean;
   collapsingId: string;
+  listAnimating: boolean;
   budgetShow: boolean;
   budgetPercent: number;
   budgetWarning: boolean;
@@ -70,6 +79,7 @@ Page({
     loading: false,
     empty: true,
     collapsingId: '',
+    listAnimating: false,
     budgetShow: false,
     budgetPercent: 0,
     budgetWarning: false,
@@ -85,7 +95,7 @@ Page({
       ...getThemeBootstrap(),
       currentMonth: monthOf(),
     });
-    this.refresh();
+    this.refresh(true);
   },
 
   onShow(): void {
@@ -107,9 +117,13 @@ Page({
     if (this.data.currentMonth) this.refresh();
   },
 
-  buildViewGroups(records: BillRecord[]): ViewGroup[] {
+  buildViewGroups(records: BillRecord[], animate: boolean = false): ViewGroup[] {
+    const reduceMotion = getReduceMotion();
+    let flatIndex = 0;
     return groupByDay(records).map((group) => {
       const viewRecords = group.records.map((r): ViewRecord => {
+        const current = flatIndex;
+        flatIndex += 1;
         const account = this.accountMap[r.accountId];
         return {
           _id: r._id,
@@ -119,6 +133,8 @@ Page({
           tags: r.tags ?? [],
           type: r.type,
           amountText: formatYuan(r.amountInCents),
+          enterDelay:
+            animate && !reduceMotion && current < LIST_STAGGER_MAX ? current * LIST_STAGGER_MS : -1,
         };
       });
       return {
@@ -133,7 +149,7 @@ Page({
     });
   },
 
-  refresh(): void {
+  refresh(animate: boolean = false): void {
     const accounts = listAccounts();
     const map: Record<string, Account> = {};
     accounts.forEach((a) => {
@@ -168,29 +184,50 @@ Page({
         budgetText = `剩余 ¥${formatYuan(totalBudget.remainInCents)}`;
       }
     }
+    const shouldAnimate = animate && !getReduceMotion() && firstPage.length > 0;
+    const self = this as unknown as { _listAnimTimer?: ReturnType<typeof setTimeout> };
+    if (self._listAnimTimer !== undefined) {
+      clearTimeout(self._listAnimTimer);
+      self._listAnimTimer = undefined;
+    }
     this.setData({
       incomeCents: summary.incomeInCents,
       expenseCents: summary.expenseInCents,
       balanceCents: summary.balanceInCents,
-      groups: this.buildViewGroups(firstPage),
+      groups: this.buildViewGroups(firstPage, shouldAnimate),
       page: 0,
       hasMore: all.length > firstPage.length,
       empty: firstPage.length === 0,
       loading: false,
+      listAnimating: shouldAnimate,
       budgetShow,
       budgetPercent,
       budgetWarning,
       budgetOver,
       budgetText,
     });
+    if (shouldAnimate) {
+      self._listAnimTimer = setTimeout(() => {
+        self._listAnimTimer = undefined;
+        this.setData({ listAnimating: false });
+      }, LIST_ANIMATION_SETTLE_MS);
+    }
   },
 
   onPrevMonth(): void {
-    this.setData({ currentMonth: shiftMonth(this.data.currentMonth, -1) }, () => this.refresh());
+    this.setData({ currentMonth: shiftMonth(this.data.currentMonth, -1) }, () =>
+      this.refresh(true)
+    );
   },
 
   onNextMonth(): void {
-    this.setData({ currentMonth: shiftMonth(this.data.currentMonth, 1) }, () => this.refresh());
+    this.setData({ currentMonth: shiftMonth(this.data.currentMonth, 1) }, () => this.refresh(true));
+  },
+
+  onMonthPick(event: { detail: { value: string } }): void {
+    const month = String(event.detail.value ?? '').slice(0, 7);
+    if (!isValidMonth(month) || month === this.data.currentMonth) return;
+    this.setData({ currentMonth: month }, () => this.refresh(true));
   },
 
   onPullDownRefresh(): void {
@@ -254,6 +291,7 @@ Page({
       });
     });
     if (!confirmed) return;
+    triggerHaptic();
     const self = this as unknown as { _deleteTimer?: ReturnType<typeof setTimeout> };
     if (self._deleteTimer !== undefined) clearTimeout(self._deleteTimer);
     this.setData({ collapsingId: id });
@@ -263,14 +301,21 @@ Page({
       this.setData({ collapsingId: '' });
       showSuccessToast('已删除');
       this.refresh();
-    }, 320);
+    }, motionDuration(DELETE_MOTION_MS));
   },
 
   onUnload(): void {
-    const self = this as unknown as { _deleteTimer?: ReturnType<typeof setTimeout> };
+    const self = this as unknown as {
+      _deleteTimer?: ReturnType<typeof setTimeout>;
+      _listAnimTimer?: ReturnType<typeof setTimeout>;
+    };
     if (self._deleteTimer !== undefined) {
       clearTimeout(self._deleteTimer);
       self._deleteTimer = undefined;
+    }
+    if (self._listAnimTimer !== undefined) {
+      clearTimeout(self._listAnimTimer);
+      self._listAnimTimer = undefined;
     }
   },
 

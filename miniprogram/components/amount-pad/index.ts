@@ -1,3 +1,5 @@
+import { motionDuration } from '../../utils/motion';
+
 const PRESS_RELEASE_MS = 120;
 
 interface AmountPadInstance {
@@ -39,7 +41,7 @@ Component({
       self._pressTimer = setTimeout(() => {
         self._pressTimer = undefined;
         this.setData({ pressedKey: '' });
-      }, PRESS_RELEASE_MS);
+      }, motionDuration(PRESS_RELEASE_MS));
     },
 
     clearPressTimer(): void {

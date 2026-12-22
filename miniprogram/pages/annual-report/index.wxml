@@ -3,9 +3,9 @@
   <nav-bar title="年度报告" />
   <view class="page-content page-content--under-nav page-stack">
     <view class="ar-year">
-      <view class="ar-year__btn" bindtap="onPrevYear">‹</view>
+      <view class="ar-year__btn" hover-class="ar-year__btn--pressed" hover-start-time="0" hover-stay-time="80" bindtap="onPrevYear">‹</view>
       <text class="ar-year__text num">{{yearText}} 年</text>
-      <view class="ar-year__btn" bindtap="onNextYear">›</view>
+      <view class="ar-year__btn" hover-class="ar-year__btn--pressed" hover-start-time="0" hover-stay-time="80" bindtap="onNextYear">›</view>
     </view>
 
     <glass-card wx:if="{{!hasData}}" padded>

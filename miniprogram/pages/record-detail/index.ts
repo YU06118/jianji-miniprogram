@@ -5,6 +5,7 @@ import { getThemeBootstrap } from '../../utils/nav';
 import { playPageEnter, exitAndBack } from '../../utils/page-transition';
 import { formatYuan } from '../../utils/money';
 import { showSuccessToast } from '../../utils/logger';
+import { triggerHaptic } from '../../utils/haptics';
 
 interface DetailData {
   compat: CompatInfo | null;
@@ -96,6 +97,7 @@ Page({
     });
     if (!confirmed) return;
     deleteRecord(this.data.id);
+    triggerHaptic();
     showSuccessToast('已删除');
     exitAndBack();
   },

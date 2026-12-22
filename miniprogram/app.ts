@@ -2,8 +2,10 @@ import type { CompatInfo } from './types';
 import { detectCompat } from './utils/compat';
 import { computeNavSafeTop } from './utils/nav';
 import { runMigrationsIfNeeded } from './utils/storage';
+import { applyThemeSurface } from './utils/theme';
 import { initCloudIfNeeded, autoSyncIfDue } from './services/cloud-sync.service';
 import { materializeDueRecurring } from './services/recurring.service';
+import { reclassifyImportedRecordsOnce } from './services/import-category.service';
 
 export interface AppGlobalData {
   compat: CompatInfo | null;
@@ -27,10 +29,16 @@ App<AppOptionWithGlobalData>({
   onLaunch(): void {
     this.globalData.compat = detectCompat();
     this.globalData.navSafeTop = computeNavSafeTop();
+    applyThemeSurface();
     try {
       this.globalData.schemaVersion = runMigrationsIfNeeded();
     } catch (error) {
       console.error('[JJ] migration failed on launch', error);
+    }
+    try {
+      reclassifyImportedRecordsOnce();
+    } catch (error) {
+      console.error('[JJ] import category reclassify failed on launch', error);
     }
     // 已开启同步的老用户冷启动后必须能直接点「立即同步」
     initCloudIfNeeded();
@@ -42,6 +50,7 @@ App<AppOptionWithGlobalData>({
   },
 
   onShow(): void {
+    applyThemeSurface();
     try {
       materializeDueRecurring();
     } catch (error) {

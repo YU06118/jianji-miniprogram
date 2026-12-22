@@ -306,6 +306,26 @@ describe('9. 分类映射（P-6）', () => {
     expect(CATEGORY_RULES.length).toBeGreaterThan(0);
     expect(new Set(MAPPED_CATEGORY_IDS).size).toBe(MAPPED_CATEGORY_IDS.length);
   });
+
+  it('商户/商品特征能区分餐饮、交通、居住、娱乐、医疗，不再全部落购物', () => {
+    expect(classify('商户消费', '/', '老地方盐田肠粉')).toBe('preset-0');
+    expect(classify('商户消费', '/', '滴滴出行')).toBe('preset-1');
+    expect(classify('商户消费', '/', '中国移动')).toBe('preset-3');
+    expect(classify('商户消费', '/', 'Sapphire Entertainment (HK) Co., L')).toBe('preset-4');
+    expect(classify('商户消费', '/', '猫爷悦充')).toBe('preset-4');
+    expect(classify('商户消费', '/', '市人民医院')).toBe('preset-5');
+    expect(classify('商户消费', '/', '拼多多')).toBe('preset-2');
+    expect(classify('商户消费', '可米机', '/')).toBe('preset-2');
+    expect(classify('日用百货', '纸巾', '某超市')).toBe('preset-2');
+    expect(classify('文化休闲', '电影票', '某影城')).toBe('preset-4');
+  });
+
+  it('精确分类优先于商品关键词，收入未命中落收入预设而非购物', () => {
+    expect(classify('餐饮', '购物袋', '某商店')).toBe('preset-0');
+    expect(classify('商户消费', '未知商品', '未知商家', 'income')).toBe('preset-6');
+    expect(classify('工资', '/', '某公司')).toBe('preset-6');
+    expect(classify('基金', '/', '某平台')).toBe('preset-7');
+  });
 });
 
 describe('10. 错误码 ↔ 文案键闭合（AC-3）', () => {

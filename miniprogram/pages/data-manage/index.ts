@@ -13,13 +13,22 @@ import type { ImportValidateResult } from '../../services/import.service';
 import {
   ErrorCode,
   FAILURE_COPY,
-  buildPreview,
   applyWechatImport,
   normalizeMerchant,
   bucketKey,
 } from '../../services/wechat-import.service';
 import type { PreviewResult, Candidate } from '../../services/wechat-import.service';
-import { buildAlipayPreview } from '../../services/alipay-import.service';
+import {
+  classifyBillExtension,
+  decodeCsvBytes,
+  getBillFileExtension,
+  isBillFileTooLarge,
+  previewBillBytes,
+  previewCsvText,
+  resolveEmptyPreviewMessage,
+  wouldExceedStorage,
+} from '../../services/bill-import.service';
+import type { BillPreviewOutcome } from '../../services/bill-import.service';
 import { readAllRecords, readAllAccounts, loadBudgets, saveRecords } from '../../utils/storage';
 import { createId } from '../../utils/id';
 import { getThemeBootstrap } from '../../utils/nav';
@@ -33,9 +42,11 @@ type ImportedRecord = BillRecord & {
   originalCents?: number;
 };
 
+type PreviewSummary = Omit<PreviewResult, 'rows'>;
+
 interface ImportBases {
-  txnIds: Set<string>;
-  buckets: Map<string, number>;
+  existingTxnIds: Set<string>;
+  existingBuckets: Map<string, number>;
 }
 
 function buildDedupeBases(records: readonly BillRecord[]): ImportBases {
@@ -53,115 +64,32 @@ function buildDedupeBases(records: readonly BillRecord[]): ImportBases {
     });
     buckets.set(key, (buckets.get(key) ?? 0) + 1);
   }
-  return { txnIds, buckets };
+  return { existingTxnIds: txnIds, existingBuckets: buckets };
 }
 
-function classifyExtension(fileName: string): ErrorCode | null {
-  const ext = fileName.toLowerCase().split('.').pop() ?? '';
-  if (ext === 'xlsx' || ext === 'xls') return ErrorCode.UNSUPPORTED_XLSX;
-  if (ext === 'zip') return ErrorCode.UNSUPPORTED_ZIP;
-  if (ext !== 'csv') return ErrorCode.UNSUPPORTED_FILE_TYPE;
-  return null;
-}
-
-function decodeUtf8(bytes: Uint8Array): string {
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    const b = bytes[i];
-    if (b < 0x80) {
-      out += String.fromCharCode(b);
-    } else if (b >= 0xc2 && b <= 0xdf && i + 1 < bytes.length) {
-      const b1 = bytes[i + 1];
-      if ((b1 & 0xc0) === 0x80) {
-        out += String.fromCharCode(((b & 0x1f) << 6) | (b1 & 0x3f));
-        i += 1;
-        continue;
-      }
-      out += '\uFFFD';
-    } else if (b >= 0xe0 && b <= 0xef && i + 2 < bytes.length) {
-      const b1 = bytes[i + 1];
-      const b2 = bytes[i + 2];
-      if ((b1 & 0xc0) === 0x80 && (b2 & 0xc0) === 0x80) {
-        out += String.fromCharCode(((b & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f));
-        i += 2;
-        continue;
-      }
-      out += '\uFFFD';
-    } else if (b >= 0xf0 && b <= 0xf4 && i + 3 < bytes.length) {
-      const b1 = bytes[i + 1];
-      const b2 = bytes[i + 2];
-      const b3 = bytes[i + 3];
-      if ((b1 & 0xc0) === 0x80 && (b2 & 0xc0) === 0x80 && (b3 & 0xc0) === 0x80) {
-        const cp = ((b & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f);
-        if (cp <= 0x10ffff) {
-          const hi = cp - 0x10000;
-          out += String.fromCharCode(0xd800 + Math.floor(hi / 0x400), 0xdc00 + (hi % 0x400));
-          i += 3;
-          continue;
-        }
-      }
-      out += '\uFFFD';
-    } else {
-      out += '\uFFFD';
-    }
-  }
-  return out;
-}
-
-function decodeGbk(bytes: Uint8Array): string | null {
-  const globalScope = globalThis as unknown as {
-    TextDecoder?: new (label: string) => { decode(input: Uint8Array): string };
-  };
-  if (!globalScope.TextDecoder) return null;
-  try {
-    const decoder = new globalScope.TextDecoder('gbk');
-    const text = decoder.decode(bytes);
-    return text && !text.includes('\uFFFD') ? text : null;
-  } catch {
-    return null;
-  }
-}
-
-function decodeCsvBytes(bytes: Uint8Array): string {
-  const offset = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
-  const body = bytes.subarray(offset);
-  const utf8 = decodeUtf8(body);
-  if (!utf8.includes('\uFFFD')) return utf8;
-  const gbk = decodeGbk(body);
-  if (gbk !== null) return gbk;
-  throw new Error(FAILURE_COPY[ErrorCode.ENCODING_UNSUPPORTED]);
-}
-
-function readCsvText(filePath: string): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
+function readFileBytes(filePath: string): Promise<Uint8Array> {
+  return new Promise<Uint8Array>((resolve, reject) => {
     wx.getFileSystemManager().readFile({
       filePath,
-      success: (res) => {
-        try {
-          const bytes = new Uint8Array(res.data as ArrayBuffer);
-          resolve(decodeCsvBytes(bytes));
-        } catch (error) {
-          reject(error);
-        }
-      },
+      success: (res) => resolve(new Uint8Array(res.data as ArrayBuffer)),
       fail: (err) => reject(err),
     });
   });
 }
 
-function chooseCsvFile(): Promise<{ path: string; name: string } | null> {
+function chooseBillFile(): Promise<{ path: string; name: string; size: number } | null> {
   return new Promise((resolve) => {
     wx.chooseMessageFile({
       count: 1,
       type: 'file',
-      extension: ['csv'],
+      extension: ['csv', 'xlsx', 'xls', 'pdf'],
       success: (res) => {
         const file = res.tempFiles[0];
-        resolve(file ? { path: file.path, name: file.name } : null);
+        resolve(file ? { path: file.path, name: file.name, size: file.size ?? 0 } : null);
       },
       fail: (err) => {
         const msg = typeof err?.errMsg === 'string' ? err.errMsg : '';
-        if (!msg.toLowerCase().includes('cancel')) reportError('chooseCsvFile', err);
+        if (!msg.toLowerCase().includes('cancel')) reportError('chooseBillFile', err);
         resolve(null);
       },
     });
@@ -182,7 +110,7 @@ Page({
     coverAccountCount: 0,
 
     mergeShow: false,
-    preview: null as PreviewResult | null,
+    preview: null as PreviewSummary | null,
     previewTitle: '微信账单',
     expanded: false,
     pasteText: '',
@@ -267,6 +195,7 @@ Page({
   },
 
   pendingCoverImport: null as ImportValidateResult | null,
+  pendingPreviewRows: [] as readonly Candidate[],
 
   onCoverCancel(): void {
     this.pendingCoverImport = null;
@@ -293,22 +222,37 @@ Page({
 
   async onImportWechat(): Promise<void> {
     if (isImporting) return;
-    const picked = await chooseCsvFile();
+    const picked = await chooseBillFile();
     if (!picked) return;
-    const bad = classifyExtension(picked.name);
+    const bad = classifyBillExtension(picked.name);
     if (bad) {
       showErrorToast(FAILURE_COPY[bad]);
       return;
     }
+    if (isBillFileTooLarge(picked.size)) {
+      showErrorToast(FAILURE_COPY[ErrorCode.FILE_TOO_LARGE]);
+      return;
+    }
     try {
-      const text = await readCsvText(picked.path);
-      this.showPreview(text, false);
+      const bytes = await readFileBytes(picked.path);
+      if (isBillFileTooLarge(bytes.length)) {
+        showErrorToast(FAILURE_COPY[ErrorCode.FILE_TOO_LARGE]);
+        return;
+      }
+      const bases = buildDedupeBases(readAllRecords());
+      const ext = getBillFileExtension(picked.name);
+      if (ext === 'csv') {
+        const text = decodeCsvBytes(bytes);
+        this.showPreviewOutcome(previewCsvText(text, bases, false), false);
+      } else {
+        this.showPreviewOutcome(previewBillBytes(picked.name, bytes, bases), false);
+      }
     } catch (error) {
       const message = error instanceof Error && error.message ? error.message : '';
       if (message) {
         showErrorToast(message);
       } else {
-        reportError('readCsvText', error, FAILURE_COPY[ErrorCode.PARSE_ABORTED]);
+        reportError('readBillFile', error, FAILURE_COPY[ErrorCode.PARSE_ABORTED]);
       }
     }
   },
@@ -339,23 +283,13 @@ Page({
 
   showPreview(text: string, fromPaste: boolean): void {
     const bases = buildDedupeBases(readAllRecords());
-    const baseInput = {
-      text,
-      existingTxnIds: bases.txnIds,
-      existingBuckets: bases.buckets,
-      fromPaste,
-    };
-    let preview = buildPreview(baseInput);
-    let sourceLabel = '微信账单';
-    if (!preview.ok && preview.code === ErrorCode.HEADER_UNRECOGNIZED) {
-      const alipay = buildAlipayPreview(baseInput);
-      if (alipay.ok || alipay.code !== ErrorCode.HEADER_UNRECOGNIZED) {
-        preview = alipay;
-        sourceLabel = '支付宝账单';
-      }
-    }
-    if (!preview.ok) {
-      const code = preview.code ?? ErrorCode.HEADER_UNRECOGNIZED;
+    this.showPreviewOutcome(previewCsvText(text, bases, fromPaste), fromPaste);
+  },
+
+  showPreviewOutcome(outcome: BillPreviewOutcome, fromPaste: boolean): void {
+    this.pendingPreviewRows = [];
+    if (!outcome.ok || !outcome.preview) {
+      const code = outcome.code ?? ErrorCode.HEADER_UNRECOGNIZED;
       if (fromPaste && code === ErrorCode.HEADER_UNRECOGNIZED) {
         showErrorToast(FAILURE_COPY[ErrorCode.CONTENT_INCOMPLETE]);
       } else {
@@ -363,14 +297,19 @@ Page({
       }
       return;
     }
+    const preview = outcome.preview;
     if (preview.added === 0) {
-      showErrorToast(FAILURE_COPY[ErrorCode.NO_IMPORTABLE_ROW]);
+      showErrorToast(resolveEmptyPreviewMessage(preview));
       return;
     }
+    const { rows, ...summary } = preview;
+    this.pendingPreviewRows = rows;
     this.setData({
       mergeShow: true,
-      preview,
-      previewTitle: preview.monthRange ? `${sourceLabel} ${preview.monthRange}` : sourceLabel,
+      preview: summary,
+      previewTitle: preview.monthRange
+        ? `${outcome.sourceLabel} ${preview.monthRange}`
+        : outcome.sourceLabel,
       expanded: false,
     });
   },
@@ -380,6 +319,7 @@ Page({
   },
 
   onMergeCancel(): void {
+    this.pendingPreviewRows = [];
     this.setData({ mergeShow: false, preview: null });
   },
 
@@ -408,7 +348,7 @@ Page({
         originalCents: candidate.amountCentsOriginal,
         ...(candidate.txnId ? { wechatTxnId: candidate.txnId } : {}),
       });
-      const candidates = preview.rows as readonly Candidate[];
+      const candidates = this.pendingPreviewRows;
       const result = applyWechatImport({
         currentRecords: current,
         rows: candidates,
@@ -416,12 +356,14 @@ Page({
         saveRecords: (records) => saveRecords(records as BillRecord[]),
         readRecords: () => readAllRecords(),
         makeRecord,
+        guardRecords: (records) => !wouldExceedStorage(records),
       });
       if (!result.ok) {
         showErrorToast(FAILURE_COPY[result.code ?? ErrorCode.WRITE_FAILED]);
         return;
       }
       showSuccessToast(`导入 ${result.actualAdded} 笔`);
+      this.pendingPreviewRows = [];
       this.setData({ mergeShow: false, preview: null });
       this.refreshCounts();
     } catch (error) {

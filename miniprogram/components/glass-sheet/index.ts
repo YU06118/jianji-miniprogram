@@ -1,4 +1,6 @@
-const EXIT_MS = 320;
+import { motionDuration } from '../../utils/motion';
+
+const EXIT_MS = 360;
 
 interface SheetInstance {
   _exitTimer?: ReturnType<typeof setTimeout>;
@@ -37,7 +39,7 @@ Component({
           if (self._detached || this.data.animating) return;
           this.setData({ visible: false });
           this.triggerEvent('closed');
-        }, EXIT_MS);
+        }, motionDuration(EXIT_MS));
       }
     },
   },
